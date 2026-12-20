@@ -12,7 +12,6 @@ export function useAssetStorage() {
     try {
       setLoading(true);
       setError(null);
-      // @ts-ignore
       const result = await window.electronAPI.assets.getStorageStats();
       if (result.success) {
         setStats(result.data);
@@ -31,7 +30,6 @@ export function useAssetStorage() {
       setVacuuming(true);
       setError(null);
       setVacuumResult(null);
-      // @ts-ignore
       const result = await window.electronAPI.assets.vacuum();
       if (result.success) {
         setVacuumResult(result.data);

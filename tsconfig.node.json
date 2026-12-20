@@ -10,6 +10,7 @@
     "moduleDetection": "force",
     "composite": true,
     "emitDeclarationOnly": true,
+    "declarationDir": "node_modules/.tmp/ts",
     "strict": true,
     "paths": {
       "@/*": ["./src/*"]

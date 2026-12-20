@@ -12,7 +12,6 @@ export function useDatabaseMaintenance() {
     try {
       setLoading(true);
       setError(null);
-      // @ts-ignore
       const result = await window.electronAPI.database.getStats();
       if (result.success) {
         setStats(result.data);
@@ -31,7 +30,6 @@ export function useDatabaseMaintenance() {
       setOptimizing(true);
       setError(null);
       setOptimizationResult(null);
-      // @ts-ignore
       const result = await window.electronAPI.database.optimize();
       if (result.success) {
         setOptimizationResult(result.data);

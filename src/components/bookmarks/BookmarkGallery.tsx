@@ -432,7 +432,6 @@ export const BookmarkGallery: React.FC<BookmarkGalleryProps> = ({
       if (onBulkAddTags) {
         await onBulkAddTags(ids, tagNames);
       } else {
-        // @ts-ignore
         await window.electronAPI?.tags?.bulkAdd?.(ids, tagNames);
       }
       success('Tags Applied', `Added ${tagNames.length} ${tagNames.length === 1 ? 'tag' : 'tags'} to ${ids.length} bookmarks.`);
@@ -449,7 +448,6 @@ export const BookmarkGallery: React.FC<BookmarkGalleryProps> = ({
       if (onBulkRemoveTags) {
         await onBulkRemoveTags(ids, tagIds);
       } else {
-        // @ts-ignore
         await window.electronAPI?.tags?.bulkRemove?.(ids, tagIds);
       }
       success('Tags Removed', `Removed ${tagIds.length} ${tagIds.length === 1 ? 'tag' : 'tags'} from ${ids.length} bookmarks.`);
@@ -466,7 +464,6 @@ export const BookmarkGallery: React.FC<BookmarkGalleryProps> = ({
       if (onBulkAddToCollection) {
         await onBulkAddToCollection(collectionId, ids);
       } else {
-        // @ts-ignore
         await window.electronAPI?.collections?.bulkAdd?.(collectionId, ids);
       }
       success('Added to Collection', `Added ${ids.length} bookmarks to the collection.`);

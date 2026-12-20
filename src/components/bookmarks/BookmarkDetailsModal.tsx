@@ -32,9 +32,7 @@ export const BookmarkDetailsModal: React.FC<BookmarkDetailsModalProps> = ({ book
     
     // Save tags and collections
     try {
-      // @ts-ignore
       await window.electronAPI.tags.setForBookmark(bookmark.id, bookmarkTags.map(t => t.name));
-      // @ts-ignore
       await window.electronAPI.collections.setForBookmark(bookmark.id, bookmarkCols.map(c => c.name));
     } catch (err) {
       console.error('Failed to save tags/collections', err);

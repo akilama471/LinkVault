@@ -1,5 +1,4 @@
 use rusqlite::{params, Row};
-use serde::Deserialize;
 use std::sync::Arc;
 use tauri::{AppHandle, Emitter, State};
 use url::Url;
@@ -30,20 +29,6 @@ pub fn row_to_bookmark(row: &Row<'_>) -> rusqlite::Result<Bookmark> {
         created_at: row.get("created_at")?,
         updated_at: row.get("updated_at")?,
     })
-}
-
-#[derive(Debug, Deserialize)]
-pub struct UpdateBookmarkPayload {
-    pub title: Option<String>,
-    pub description: Option<String>,
-    pub is_favorite: Option<bool>,
-    pub is_important: Option<bool>,
-    pub notes: Option<String>,
-    pub domain_id: Option<i64>,
-    pub thumbnail_path: Option<String>,
-    pub preview_path: Option<String>,
-    pub deleted_at: Option<String>,
-    pub hide_mode: Option<i64>,
 }
 
 fn find_bookmark_by_id(conn: &rusqlite::Connection, id: i64) -> AppResult<Bookmark> {

@@ -15,9 +15,7 @@ interface TopHeaderProps {
 const getClipboardText = async (): Promise<string> => {
   try {
     // 1. Electron native clipboard if available
-    // @ts-ignore
     if (window.electronAPI?.clipboard?.readText) {
-      // @ts-ignore
       const text = await window.electronAPI.clipboard.readText();
       if (text && typeof text === 'string') return text.trim();
     }

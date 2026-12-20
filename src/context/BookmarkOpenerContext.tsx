@@ -37,15 +37,12 @@ export const BookmarkOpenerProvider: React.FC<{ children: React.ReactNode }> = (
 
   const loadSettingsAndStatuses = useCallback(async () => {
     try {
-      // @ts-ignore
       const defaultRes = await window.electronAPI.browser.getDefault();
       if (defaultRes.success && defaultRes.data) {
         setDefaultBrowserState(defaultRes.data as BrowserOption);
       } else {
         setDefaultBrowserState('Always Ask');
       }
-
-      // @ts-ignore
       const statusesRes = await window.electronAPI.browser.getStatuses();
       if (statusesRes.success && statusesRes.data) {
         setBrowserStatuses(statusesRes.data);
@@ -59,7 +56,6 @@ export const BookmarkOpenerProvider: React.FC<{ children: React.ReactNode }> = (
 
   useEffect(() => {
     loadSettingsAndStatuses();
-    // @ts-ignore
     const unsub = window.electronAPI?.events?.onAuthUnlocked?.(() => {
       loadSettingsAndStatuses();
     });
@@ -70,7 +66,6 @@ export const BookmarkOpenerProvider: React.FC<{ children: React.ReactNode }> = (
 
   const setDefaultBrowser = async (browser: BrowserOption): Promise<boolean> => {
     try {
-      // @ts-ignore
       const res = await window.electronAPI.browser.setDefault(browser);
       if (res.success) {
         setDefaultBrowserState(browser);
@@ -85,7 +80,6 @@ export const BookmarkOpenerProvider: React.FC<{ children: React.ReactNode }> = (
 
   const refreshStatuses = async () => {
     try {
-      // @ts-ignore
       const res = await window.electronAPI.browser.getStatuses();
       if (res.success && res.data) {
         setBrowserStatuses(res.data);
@@ -97,7 +91,6 @@ export const BookmarkOpenerProvider: React.FC<{ children: React.ReactNode }> = (
 
   const locateBrowserExecutable = async (browserName: string, pendingUrl?: string): Promise<string | null> => {
     try {
-      // @ts-ignore
       const res = await window.electronAPI.browser.browseExecutable(browserName);
       if (res.success && res.path) {
         toastSuccess('Browser Configured', `${browserName} executable path updated.`);
@@ -105,7 +98,6 @@ export const BookmarkOpenerProvider: React.FC<{ children: React.ReactNode }> = (
 
         // If there was a pending URL, open it now!
         if (pendingUrl) {
-          // @ts-ignore
           await window.electronAPI.browser.openUrl(pendingUrl, browserName);
         }
         setLocateModal({ isOpen: false, browserName: '' });
@@ -120,7 +112,6 @@ export const BookmarkOpenerProvider: React.FC<{ children: React.ReactNode }> = (
 
   const clearCustomBrowserPath = async (browserName: string): Promise<void> => {
     try {
-      // @ts-ignore
       await window.electronAPI.browser.clearCustomPath(browserName);
       toastSuccess('Path Reset', `${browserName} reset to automatic detection.`);
       await refreshStatuses();
@@ -138,7 +129,6 @@ export const BookmarkOpenerProvider: React.FC<{ children: React.ReactNode }> = (
     }
 
     try {
-      // @ts-ignore
       const res = await window.electronAPI.browser.openUrl(url, defaultBrowser);
       if (res.notFound) {
         setLocateModal({ isOpen: true, browserName: defaultBrowser, pendingUrl: url });
@@ -159,7 +149,6 @@ export const BookmarkOpenerProvider: React.FC<{ children: React.ReactNode }> = (
     }
 
     try {
-      // @ts-ignore
       const res = await window.electronAPI.browser.openUrl(url, chosenBrowser);
       if (res.notFound) {
         setLocateModal({ isOpen: true, browserName: chosenBrowser, pendingUrl: url });

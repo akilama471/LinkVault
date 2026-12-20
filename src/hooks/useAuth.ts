@@ -8,7 +8,6 @@ export function useAuth() {
   const checkAuthStatus = useCallback(async () => {
     try {
       setLoading(true);
-      // @ts-ignore
       const hasPwd = await window.electronAPI.auth.hasPassword();
       setHasPassword(hasPwd);
       
@@ -23,7 +22,6 @@ export function useAuth() {
 
   const verifyPassword = async (password: string) => {
     try {
-      // @ts-ignore
       const result = await window.electronAPI.auth.verifyPassword(password);
       if (result.success) {
         setIsAuthenticated(true);
@@ -38,7 +36,6 @@ export function useAuth() {
 
   const setPassword = async (password: string) => {
     try {
-      // @ts-ignore
       const result = await window.electronAPI.auth.setPassword(password);
       if (result.success) {
         setHasPassword(true);
@@ -54,7 +51,6 @@ export function useAuth() {
 
   const removePassword = async () => {
     try {
-      // @ts-ignore
       const result = await window.electronAPI.auth.removePassword();
       if (result.success) {
         setHasPassword(false);
@@ -70,7 +66,6 @@ export function useAuth() {
 
   const lock = async () => {
     try {
-      // @ts-ignore
       await window.electronAPI.auth.lock();
       setIsAuthenticated(false);
     } catch (err) {

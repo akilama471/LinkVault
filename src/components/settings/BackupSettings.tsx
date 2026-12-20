@@ -7,7 +7,6 @@ export const BackupSettings: React.FC = () => {
   const handleExport = async () => {
     try {
       setBackupStatus({ type: 'export', status: 'loading' });
-      // @ts-ignore
       const res = await window.electronAPI.backup.export();
       if (res.success) {
         setBackupStatus({ type: 'export', status: 'success', message: 'Backup exported successfully.' });
@@ -24,7 +23,6 @@ export const BackupSettings: React.FC = () => {
   const handleImport = async () => {
     try {
       setBackupStatus({ type: 'import', status: 'loading' });
-      // @ts-ignore
       const res = await window.electronAPI.backup.import();
       if (res.success) {
         // App will restart, won't reach here usually.

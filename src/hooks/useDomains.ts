@@ -10,7 +10,6 @@ export function useDomains() {
     try {
       setLoading(true);
       setError(null);
-      // @ts-ignore
       const result = await window.electronAPI.domains.getAll();
       if (result.success) {
         setDomains(result.data);
@@ -26,7 +25,6 @@ export function useDomains() {
 
   const refetchDomain = async (id: number) => {
     try {
-      // @ts-ignore
       const result = await window.electronAPI.domains.refetch(id);
       if (result.success) {
         await fetchDomains();
@@ -40,7 +38,6 @@ export function useDomains() {
 
   const renameDomain = async (id: number, newName: string) => {
     try {
-      // @ts-ignore
       const result = await window.electronAPI.domains.rename(id, newName);
       if (result.success) {
         await fetchDomains();
@@ -54,7 +51,6 @@ export function useDomains() {
 
   const deleteDomain = async (id: number, deleteBookmarks: boolean) => {
     try {
-      // @ts-ignore
       const result = await window.electronAPI.domains.delete(id, deleteBookmarks);
       if (result.success) {
         await fetchDomains();
@@ -68,8 +64,6 @@ export function useDomains() {
 
   useEffect(() => {
     fetchDomains();
-
-    // @ts-ignore
     const unsubscribe = window.electronAPI.events?.onDomainsUpdated?.(() => {
       fetchDomains();
     });

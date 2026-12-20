@@ -18,15 +18,12 @@ export function useCollections(isAuthenticated = true) {
     try {
       if (!silent) setLoading(true);
       setError(null);
-      // @ts-ignore
       const result = await window.electronAPI.collections.getAll();
       if (result.success) {
         setCollections(result.data);
       } else {
         setError(result.error);
       }
-
-      // @ts-ignore
       const deletedResult = await window.electronAPI.collections.getDeleted?.();
       if (deletedResult && deletedResult.success) {
         setDeletedCollections(deletedResult.data);
@@ -40,7 +37,6 @@ export function useCollections(isAuthenticated = true) {
 
   const createCollection = async (name: string, description?: string) => {
     try {
-      // @ts-ignore
       const result = await window.electronAPI.collections.create(name, description);
       if (result.success) {
         await fetchCollections(true);
@@ -55,7 +51,6 @@ export function useCollections(isAuthenticated = true) {
 
   const renameCollection = async (id: number, newName: string, description?: string) => {
     try {
-      // @ts-ignore
       const result = await window.electronAPI.collections.rename(id, newName, description);
       if (result.success) {
         setCollections(prev => prev.map(c => c.id === id ? (result.data || { ...c, name: newName }) : c));
@@ -70,7 +65,6 @@ export function useCollections(isAuthenticated = true) {
 
   const refetchCollection = async (id: number) => {
     try {
-      // @ts-ignore
       const result = await window.electronAPI.collections.refetch(id);
       if (result.success) {
         if (result.data) {
@@ -87,7 +81,6 @@ export function useCollections(isAuthenticated = true) {
 
   const deleteCollection = async (id: number, deleteBookmarks = false) => {
     try {
-      // @ts-ignore
       const result = await window.electronAPI.collections.delete(id, deleteBookmarks);
       if (result.success) {
         setCollections(prev => prev.filter(c => c.id !== id));
@@ -103,7 +96,6 @@ export function useCollections(isAuthenticated = true) {
 
   const restoreCollection = async (id: number) => {
     try {
-      // @ts-ignore
       const result = await window.electronAPI.collections.restore(id);
       if (result.success) {
         setDeletedCollections(prev => prev.filter(c => c.id !== id));
@@ -119,7 +111,6 @@ export function useCollections(isAuthenticated = true) {
 
   const permanentDeleteCollection = async (id: number) => {
     try {
-      // @ts-ignore
       const result = await window.electronAPI.collections.permanentDelete(id);
       if (result.success) {
         setDeletedCollections(prev => prev.filter(c => c.id !== id));
@@ -134,7 +125,6 @@ export function useCollections(isAuthenticated = true) {
 
   const emptyCollectionTrash = async () => {
     try {
-      // @ts-ignore
       const result = await window.electronAPI.collections.emptyTrash();
       if (result.success) {
         setDeletedCollections([]);
@@ -149,7 +139,6 @@ export function useCollections(isAuthenticated = true) {
 
   const getBookmarkIds = async (collectionId: number): Promise<number[]> => {
     try {
-      // @ts-ignore
       const result = await window.electronAPI.collections.getBookmarkIds(collectionId);
       if (result.success) {
         return result.data;
@@ -163,12 +152,9 @@ export function useCollections(isAuthenticated = true) {
 
   useEffect(() => {
     fetchCollections();
-
-    // @ts-ignore
     const unsubCols = window.electronAPI.events?.onCollectionsUpdated?.(() => {
       fetchCollections(true);
     });
-    // @ts-ignore
     const unsubBookmarks = window.electronAPI.events?.onBookmarksUpdated?.(() => {
       fetchCollections(true);
     });

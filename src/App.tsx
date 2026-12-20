@@ -79,14 +79,11 @@ const App: React.FC = () => {
 
   React.useEffect(() => {
     if (!isAuthenticated) return;
-    // @ts-ignore
     window.electronAPI?.settings?.getShowHiddenBookmarks?.().then((res: any) => {
       if (res && res.success) {
         setShowHiddenBookmarks(Boolean(res.data));
       }
     });
-
-    // @ts-ignore
     const unsubscribe = window.electronAPI?.events?.onShowHiddenUpdated?.((show: boolean) => {
       setShowHiddenBookmarks(show);
     });
@@ -99,7 +96,6 @@ const App: React.FC = () => {
   const handleToggleShowHiddenBookmarks = async (show: boolean) => {
     setShowHiddenBookmarks(show);
     try {
-      // @ts-ignore
       await window.electronAPI.settings.setShowHiddenBookmarks(show);
     } catch (err: any) {
       console.error('Failed to update show hidden bookmarks setting', err);

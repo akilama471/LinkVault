@@ -12,7 +12,6 @@ export const DangerZoneSettings: React.FC<DangerZoneSettingsProps> = ({ onRefres
   const handleWipeData = async () => {
     try {
       setLoading(true);
-      // @ts-ignore
       const res = await window.electronAPI.backup.wipeData();
       if (res.success) {
         setStatus({ status: 'success', message: 'All data has been permanently deleted.' });

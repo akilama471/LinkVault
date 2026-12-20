@@ -8,9 +8,7 @@ export const useBookmarkTags = (bookmarkId: number) => {
   useEffect(() => {
     const fetchTags = async () => {
       try {
-        // @ts-ignore
         const allRes = await window.electronAPI.tags.getAll();
-        // @ts-ignore
         const currentRes = await window.electronAPI.tags.getForBookmark(bookmarkId);
         if (allRes.success) setAvailableTags(allRes.data);
         if (currentRes.success) setBookmarkTags(currentRes.data);
@@ -26,7 +24,6 @@ export const useBookmarkTags = (bookmarkId: number) => {
     if (!name || bookmarkTags.some(t => t.name.toLowerCase() === name.toLowerCase())) return false;
     
     try {
-      // @ts-ignore
       const res = await window.electronAPI.tags.create(name);
       if (res.success) {
         setBookmarkTags([...bookmarkTags, res.data]);
