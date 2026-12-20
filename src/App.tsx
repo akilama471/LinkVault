@@ -74,8 +74,8 @@ const App: React.FC = () => {
   const refreshAllData = () => {
     refreshBookmarks();
     refreshCollections();
-    // Soft reload by resetting state if needed
-    window.location.reload(); // Simple full reload as fallback for wiping data across pages
+    setSearchQuery('');
+    setCurrentTab('all');
   };
 
   React.useEffect(() => {

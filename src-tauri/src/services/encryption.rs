@@ -1,13 +1,13 @@
 use aes_gcm::{
-    aead::{Aead, KeyInit},
-    Aes256Gcm, Nonce,
+    aead::{AeadInPlace, KeyInit},
+    Aes256Gcm, Nonce, Tag,
 };
 use pbkdf2::pbkdf2_hmac;
 use rand::RngCore;
 use serde::{Deserialize, Serialize};
 use sha2::Sha512;
-use std::fs::{self, OpenOptions};
-use std::io::{Seek, SeekFrom, Write};
+use std::fs::{self, File, OpenOptions};
+use std::io::{BufWriter, Read, Seek, SeekFrom, Write};
 use std::path::Path;
 
 use crate::error::{AppError, AppResult};
@@ -49,7 +49,7 @@ pub fn generate_salt() -> String {
     hex::encode(salt)
 }
 
-/// Encrypts a file using authenticated AES-256-GCM.
+/// Encrypts a file using authenticated AES-256-GCM in-place to minimize RAM usage.
 /// Container format: [MAGIC: 6B][IV: 12B][TAG: 16B][CIPHERTEXT...]
 pub fn encrypt_file(source_path: &Path, dest_path: &Path, key: &[u8; KEY_LEN]) -> AppResult<()> {
     if !source_path.exists() {
@@ -59,35 +59,30 @@ pub fn encrypt_file(source_path: &Path, dest_path: &Path, key: &[u8; KEY_LEN]) -
         )));
     }
 
-    let plaintext = fs::read(source_path)?;
+    let mut buffer = fs::read(source_path)?;
     let mut iv = [0u8; IV_LEN];
     rand::thread_rng().fill_bytes(&mut iv);
 
     let cipher = Aes256Gcm::new_from_slice(key)
         .map_err(|e| AppError::Message(format!("invalid cipher key: {e}")))?;
     let nonce = Nonce::from_slice(&iv);
-    let ct_with_tag = cipher
-        .encrypt(nonce, plaintext.as_ref())
+    let tag = cipher
+        .encrypt_in_place_detached(nonce, b"", &mut buffer)
         .map_err(|e| AppError::Message(format!("encryption failed: {e}")))?;
-
-    if ct_with_tag.len() < TAG_LEN {
-        return Err(AppError::Message("encrypted output missing GCM tag".into()));
-    }
-    let split_idx = ct_with_tag.len() - TAG_LEN;
-    let ciphertext = &ct_with_tag[..split_idx];
-    let tag = &ct_with_tag[split_idx..];
-
-    let mut output = Vec::with_capacity(MAGIC.len() + IV_LEN + TAG_LEN + ciphertext.len());
-    output.extend_from_slice(MAGIC);
-    output.extend_from_slice(&iv);
-    output.extend_from_slice(tag);
-    output.extend_from_slice(ciphertext);
 
     let temp_dest = dest_path.with_extension(format!(
         "tmp.{}",
         chrono::Utc::now().timestamp_millis()
     ));
-    fs::write(&temp_dest, &output)?;
+    {
+        let file = File::create(&temp_dest)?;
+        let mut writer = BufWriter::new(file);
+        writer.write_all(MAGIC)?;
+        writer.write_all(&iv)?;
+        writer.write_all(tag.as_slice())?;
+        writer.write_all(&buffer)?;
+        writer.flush()?;
+    }
     if dest_path.exists() {
         fs::remove_file(dest_path)?;
     }
@@ -95,7 +90,7 @@ pub fn encrypt_file(source_path: &Path, dest_path: &Path, key: &[u8; KEY_LEN]) -
     Ok(())
 }
 
-/// Decrypts an LVENC1 AES-256-GCM encrypted file.
+/// Decrypts an LVENC1 AES-256-GCM encrypted file in-place to minimize RAM usage.
 pub fn decrypt_file(source_path: &Path, dest_path: &Path, key: &[u8; KEY_LEN]) -> AppResult<()> {
     if !source_path.exists() {
         return Err(AppError::Message(format!(
@@ -104,45 +99,48 @@ pub fn decrypt_file(source_path: &Path, dest_path: &Path, key: &[u8; KEY_LEN]) -
         )));
     }
 
-    let data = fs::read(source_path)?;
     let header_len = MAGIC.len() + IV_LEN + TAG_LEN;
-    if data.len() < header_len {
+    let total_len = fs::metadata(source_path)?.len() as usize;
+    if total_len < header_len {
         return Err(AppError::Message(
             "Encrypted file header is corrupted or too short".into(),
         ));
     }
 
-    if &data[..MAGIC.len()] != MAGIC {
+    let mut file = File::open(source_path)?;
+    let mut header = [0u8; 34]; // 6 + 12 + 16
+    file.read_exact(&mut header)?;
+
+    if &header[..MAGIC.len()] != MAGIC {
         return Err(AppError::Message(
             "Unrecognized encrypted container magic header".into(),
         ));
     }
 
-    let mut offset = MAGIC.len();
-    let iv = &data[offset..offset + IV_LEN];
-    offset += IV_LEN;
-    let tag = &data[offset..offset + TAG_LEN];
-    offset += TAG_LEN;
-    let ciphertext = &data[offset..];
+    let iv = &header[MAGIC.len()..MAGIC.len() + IV_LEN];
+    let tag_bytes = &header[MAGIC.len() + IV_LEN..header_len];
 
-    let mut ct_with_tag = Vec::with_capacity(ciphertext.len() + TAG_LEN);
-    ct_with_tag.extend_from_slice(ciphertext);
-    ct_with_tag.extend_from_slice(tag);
+    let mut buffer = Vec::with_capacity(total_len - header_len);
+    file.read_to_end(&mut buffer)?;
 
     let cipher = Aes256Gcm::new_from_slice(key)
         .map_err(|e| AppError::Message(format!("invalid cipher key: {e}")))?;
     let nonce = Nonce::from_slice(iv);
-    let plaintext = cipher.decrypt(nonce, ct_with_tag.as_ref()).map_err(|e| {
-        AppError::Message(format!(
-            "Decryption failed: Invalid master password or corrupted database (MAC verification error: {e})"
-        ))
-    })?;
+    let tag = Tag::from_slice(tag_bytes);
+
+    cipher
+        .decrypt_in_place_detached(nonce, b"", &mut buffer, tag)
+        .map_err(|e| {
+            AppError::Message(format!(
+                "Decryption failed: Invalid master password or corrupted database (MAC verification error: {e})"
+            ))
+        })?;
 
     let temp_dest = dest_path.with_extension(format!(
         "tmp.{}",
         chrono::Utc::now().timestamp_millis()
     ));
-    fs::write(&temp_dest, &plaintext)?;
+    fs::write(&temp_dest, &buffer)?;
     if dest_path.exists() {
         fs::remove_file(dest_path)?;
     }
