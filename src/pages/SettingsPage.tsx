@@ -10,28 +10,32 @@ interface SettingsPageProps {
   onRefreshAll: () => void;
 }
 
-export const SettingsPage: React.FC<SettingsPageProps> = ({ 
-  hasPassword, 
+export const SettingsPage: React.FC<SettingsPageProps> = ({
+  hasPassword,
   showHiddenBookmarks,
-  onSetPassword, 
+  onSetPassword,
   onRemovePassword,
   onToggleShowHiddenBookmarks,
-  onRefreshAll 
+  onRefreshAll,
 }) => {
   return (
-    <>
+    <div className="max-w-4xl mx-auto">
       <div className="mb-6">
-        <h2 className="text-2xl font-bold text-gray-900">Settings</h2>
-        <p className="text-gray-500">Manage your application preferences and data</p>
+        <h2 className="text-2xl font-bold text-slate-900 dark:text-slate-100 tracking-tight">
+          Settings
+        </h2>
+        <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
+          Manage appearance, security, browsers, backups, and storage.
+        </p>
       </div>
-      <SettingsView 
-        hasPassword={hasPassword} 
+      <SettingsView
+        hasPassword={hasPassword}
         showHiddenBookmarks={showHiddenBookmarks}
         onSetPassword={onSetPassword}
         onRemovePassword={onRemovePassword}
         onToggleShowHiddenBookmarks={onToggleShowHiddenBookmarks}
         onRefreshAll={onRefreshAll}
       />
-    </>
+    </div>
   );
 };
