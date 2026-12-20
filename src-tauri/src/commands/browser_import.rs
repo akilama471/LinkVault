@@ -218,15 +218,17 @@ pub fn import_execute(
     bookmarks: Vec<ExtractedBookmark>,
 ) -> AppResult<serde_json::Value> {
     state.password.check_auth(&state.db)?;
+    let valid_bookmarks: Vec<&ExtractedBookmark> = bookmarks
+        .iter()
+        .filter(|b| b.url.starts_with("http://") || b.url.starts_with("https://"))
+        .collect();
+    let total = valid_bookmarks.len();
     let mut imported = 0usize;
     let mut duplicates = 0usize;
 
     state.db.with_db(|conn| {
         let tx = conn.unchecked_transaction()?;
-        for item in &bookmarks {
-            if !item.url.starts_with("http://") && !item.url.starts_with("https://") {
-                continue;
-            }
+        for item in &valid_bookmarks {
             let exists: bool = tx
                 .query_row(
                     "SELECT COUNT(*) FROM bookmarks WHERE url = ?1",
@@ -291,6 +293,6 @@ pub fn import_execute(
     Ok(serde_json::json!({
         "imported": imported,
         "duplicates": duplicates,
-        "total": bookmarks.len()
+        "total": total
     }))
 }

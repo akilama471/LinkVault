@@ -316,17 +316,32 @@ pub fn bookmarks_update(
                 sets.push("notes = ?".into());
                 vals.push(v.as_str().map(|s| s.to_string().into()).unwrap_or(rusqlite::types::Value::Null));
             }
-            if let Some(v) = obj.get("is_favorite").and_then(|b| b.as_bool()) {
+            if let Some(v) = obj.get("is_favorite") {
+                let flag = v
+                    .as_bool()
+                    .unwrap_or_else(|| v.as_i64().map(|n| n != 0).unwrap_or(false));
                 sets.push("is_favorite = ?".into());
-                vals.push((if v { 1i64 } else { 0i64 }).into());
+                vals.push((if flag { 1i64 } else { 0i64 }).into());
             }
-            if let Some(v) = obj.get("is_important").and_then(|b| b.as_bool()) {
+            if let Some(v) = obj.get("is_important") {
+                let flag = v
+                    .as_bool()
+                    .unwrap_or_else(|| v.as_i64().map(|n| n != 0).unwrap_or(false));
                 sets.push("is_important = ?".into());
-                vals.push((if v { 1i64 } else { 0i64 }).into());
+                vals.push((if flag { 1i64 } else { 0i64 }).into());
             }
-            if let Some(v) = obj.get("hide_mode").and_then(|n| n.as_i64()) {
+            if let Some(v) = obj.get("hide_mode") {
+                let hm = v.as_i64().unwrap_or(0);
                 sets.push("hide_mode = ?".into());
-                vals.push(v.into());
+                vals.push(hm.into());
+            }
+            if let Some(v) = obj.get("thumbnail_path") {
+                sets.push("thumbnail_path = ?".into());
+                vals.push(v.as_str().map(|s| s.to_string().into()).unwrap_or(rusqlite::types::Value::Null));
+            }
+            if let Some(v) = obj.get("preview_path") {
+                sets.push("preview_path = ?".into());
+                vals.push(v.as_str().map(|s| s.to_string().into()).unwrap_or(rusqlite::types::Value::Null));
             }
             if let Some(v) = obj.get("domain_id") {
                 sets.push("domain_id = ?".into());
