@@ -1,4 +1,5 @@
 import React from 'react';
+import { AppearanceSettings } from './AppearanceSettings';
 import { SecuritySettings } from './SecuritySettings';
 import { PrivacySettings } from './PrivacySettings';
 import { BrowserSettings } from './BrowserSettings';
@@ -29,6 +30,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
 }) => {
   return (
     <div className="max-w-2xl space-y-6">
+      <AppearanceSettings />
       <SecuritySettings 
         hasPassword={hasPassword} 
         onSetPassword={onSetPassword} 

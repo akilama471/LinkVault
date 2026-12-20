@@ -1,6 +1,7 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { Search, Plus, Loader2, ClipboardPaste, Keyboard } from 'lucide-react';
+import { Search, Plus, Loader2, ClipboardPaste, Keyboard, Sun, Moon } from 'lucide-react';
 import { KeyboardShortcutsModal } from '../common/KeyboardShortcutsModal';
+import { useTheme } from '../../context/ThemeContext';
 
 interface TopHeaderProps {
   searchQuery: string;
@@ -78,6 +79,7 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
 }) => {
   const [feedback, setFeedback] = useState<string | null>(null);
   const [showShortcuts, setShowShortcuts] = useState(false);
+  const { resolvedTheme, toggleTheme } = useTheme();
 
   const searchInputRef = useRef<HTMLInputElement>(null);
   const urlInputRef = useRef<HTMLInputElement>(null);
@@ -157,18 +159,18 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
 
   return (
     <>
-      <header className="bg-white border-b border-gray-200 px-8 py-4 flex items-center justify-between shrink-0">
+      <header className="bg-white/85 dark:bg-slate-900/80 backdrop-blur-md border-b border-slate-200/80 dark:border-slate-800/80 px-8 py-3.5 flex items-center justify-between shrink-0 transition-colors duration-200">
         <div className="relative w-96">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 w-5 h-5" />
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 dark:text-slate-500 w-4 h-4" />
           <input 
             ref={searchInputRef}
             type="text" 
             placeholder="Search bookmarks..." 
             value={searchQuery}
             onChange={(e) => onSearchChange(e.target.value)}
-            className="w-full pl-10 pr-16 py-2 bg-gray-100 border-transparent rounded-lg focus:bg-white focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none transition-all text-sm"
+            className="w-full pl-10 pr-16 py-2 bg-slate-100 dark:bg-slate-800/90 border border-transparent dark:border-slate-700/60 rounded-xl focus:bg-white dark:focus:bg-slate-900 focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none transition-all text-sm text-slate-900 dark:text-slate-100"
           />
-          <kbd className="absolute right-3 top-1/2 -translate-y-1/2 text-[10px] font-semibold text-gray-400 bg-gray-200/70 border border-gray-300 px-1.5 py-0.5 rounded shadow-2xs pointer-events-none select-none">
+          <kbd className="absolute right-3 top-1/2 -translate-y-1/2 text-[10px] font-semibold text-slate-400 dark:text-slate-400 bg-white/80 dark:bg-slate-700/70 border border-slate-300/80 dark:border-slate-600 px-1.5 py-0.5 rounded shadow-2xs pointer-events-none select-none">
             Ctrl K
           </kbd>
         </div>
@@ -214,12 +216,23 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
             </button>
           </form>
 
+          {/* Quick theme toggle */}
+          <button
+            type="button"
+            onClick={toggleTheme}
+            title={resolvedTheme === 'dark' ? 'Switch to Light theme' : 'Switch to Dark theme'}
+            className="p-2 text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-xl transition-colors cursor-pointer"
+            aria-label="Toggle theme"
+          >
+            {resolvedTheme === 'dark' ? <Sun className="w-5 h-5 text-amber-400" /> : <Moon className="w-5 h-5" />}
+          </button>
+
           {/* Quick shortcuts modal trigger */}
           <button
             type="button"
             onClick={() => setShowShortcuts(true)}
             title="Keyboard shortcuts (?)"
-            className="p-2 text-gray-400 hover:text-gray-700 hover:bg-gray-100 rounded-lg transition-colors cursor-pointer"
+            className="p-2 text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-xl transition-colors cursor-pointer"
             aria-label="Keyboard shortcuts"
           >
             <Keyboard className="w-5 h-5" />
