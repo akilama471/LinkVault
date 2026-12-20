@@ -61,6 +61,7 @@ export const DomainsPage: React.FC<DomainsPageProps> = ({
           onRefetchDomain={refetchDomain}
           onRenameDomain={renameDomain}
           onDeleteDomain={deleteDomain}
+          onBulkUpdateBookmarks={onBulkUpdateBookmarks}
         />
       </>
     );
