@@ -168,7 +168,6 @@ pub fn run() {
             commands::collections::collections_get_deleted,
             commands::collections::collections_create,
             commands::collections::collections_rename,
-            commands::collections::collections_refetch,
             commands::collections::collections_delete,
             commands::collections::collections_restore,
             commands::collections::collections_permanent_delete,

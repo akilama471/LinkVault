@@ -113,7 +113,6 @@ export function initTauriBridge(): void {
         okData('collections_create', { name, description }),
       rename: (id: number, newName: string, description?: string) =>
         okData('collections_rename', { id, newName, description }),
-      refetch: (id: number) => okData('collections_refetch', { id }),
       delete: (id: number, deleteBookmarks = false) =>
         ok('collections_delete', { id, deleteBookmarks }),
       restore: (id: number) => okData('collections_restore', { id }),

@@ -81,7 +81,6 @@ export interface ElectronAPI {
     getDeleted: () => Promise<IpcResponse<Collection[]>>;
     create: (name: string, description?: string) => Promise<IpcResponse<Collection>>;
     rename: (id: number, newName: string, description?: string) => Promise<IpcResponse<Collection>>;
-    refetch: (id: number) => Promise<IpcResponse>;
     delete: (id: number, deleteBookmarks?: boolean) => Promise<IpcResponse>;
     restore: (id: number) => Promise<IpcResponse<Collection>>;
     permanentDelete: (id: number) => Promise<IpcResponse>;
