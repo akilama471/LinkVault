@@ -47,6 +47,13 @@ pub async fn backup_export(
         std::io::copy(&mut db_file, &mut zip)?;
     }
 
+    let vault_meta_path = state.app_data_dir.join("vault.meta.json");
+    if vault_meta_path.exists() {
+        zip.start_file("vault.meta.json", options)?;
+        let mut meta_file = File::open(&vault_meta_path)?;
+        std::io::copy(&mut meta_file, &mut zip)?;
+    }
+
     if state.assets.assets_dir.exists() {
         for entry in fs::read_dir(&state.assets.assets_dir)? {
             let entry = entry?;
@@ -123,6 +130,8 @@ pub async fn backup_import(
         }
         let target = if enclosed == std::path::Path::new("bookmark_manager.sqlite") {
             state.db.db_path.clone()
+        } else if enclosed == std::path::Path::new("vault.meta.json") {
+            state.app_data_dir.join("vault.meta.json")
         } else if enclosed.starts_with("assets") {
             let fname = enclosed.file_name().unwrap_or_default();
             state.assets.assets_dir.join(fname)

@@ -182,8 +182,7 @@ impl MetadataService {
         let mut builder = BrowserConfig::builder()
             .window_size(1280, 800)
             .arg("--headless=new")
-            .arg("--disable-gpu")
-            .arg("--no-sandbox");
+            .arg("--disable-gpu");
 
         if let Some(edge_or_chrome) = Self::find_system_chromium() {
             builder = builder.chrome_executable(edge_or_chrome);
