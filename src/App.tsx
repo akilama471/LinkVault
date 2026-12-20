@@ -1,14 +1,7 @@
-import React, { useState } from 'react';
+import React, { Suspense, lazy, useState } from 'react';
 import { MainLayout } from './components/layout/MainLayout';
 import { BookmarksPage } from './pages/BookmarksPage';
-import { DomainsPage } from './pages/DomainsPage';
-import { TagsPage } from './pages/TagsPage';
-import { CollectionsPage } from './pages/CollectionsPage';
-import { RecycleBinPage } from './pages/RecycleBinPage';
-import { SettingsPage } from './pages/SettingsPage';
 import { LoginPage } from './pages/LoginPage';
-import { JobsPage } from './pages/JobsPage';
-import { AuditorPage } from './pages/AuditorPage';
 import { useBookmarks } from './hooks/useBookmarks';
 import { useCollections } from './hooks/useCollections';
 import { useAuth } from './hooks/useAuth';
@@ -16,6 +9,14 @@ import { useAuditor } from './hooks/useAuditor';
 import { useToast } from './context/ToastContext';
 import { PrivacyProvider } from './context/PrivacyContext';
 import { Loader2 } from 'lucide-react';
+
+const DomainsPage = lazy(() => import('./pages/DomainsPage').then((m) => ({ default: m.DomainsPage })));
+const TagsPage = lazy(() => import('./pages/TagsPage').then((m) => ({ default: m.TagsPage })));
+const CollectionsPage = lazy(() => import('./pages/CollectionsPage').then((m) => ({ default: m.CollectionsPage })));
+const RecycleBinPage = lazy(() => import('./pages/RecycleBinPage').then((m) => ({ default: m.RecycleBinPage })));
+const SettingsPage = lazy(() => import('./pages/SettingsPage').then((m) => ({ default: m.SettingsPage })));
+const JobsPage = lazy(() => import('./pages/JobsPage').then((m) => ({ default: m.JobsPage })));
+const AuditorPage = lazy(() => import('./pages/AuditorPage').then((m) => ({ default: m.AuditorPage })));
 
 const App: React.FC = () => {
   const [currentTab, setCurrentTab] = useState('all');
@@ -175,6 +176,13 @@ const App: React.FC = () => {
       trashCount={totalTrashCount}
       auditorCount={auditorIssueCount}
     >
+      <Suspense
+        fallback={
+          <div className="flex items-center justify-center h-64">
+            <Loader2 className="w-7 h-7 animate-spin text-blue-600 dark:text-blue-400" />
+          </div>
+        }
+      >
       {(currentTab === 'all' || currentTab === 'favorites' || currentTab === 'important') && (
             <BookmarksPage 
               type={currentTab as any}
@@ -282,6 +290,7 @@ const App: React.FC = () => {
               onRefreshBookmarks={refreshBookmarks}
             />
           )}
+      </Suspense>
     </MainLayout>
     </PrivacyProvider>
   );
