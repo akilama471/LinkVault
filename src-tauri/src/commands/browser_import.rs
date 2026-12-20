@@ -6,12 +6,13 @@ use std::sync::Arc;
 use tauri::{AppHandle, Emitter, State};
 use url::Url;
 
-use crate::error::AppResult;
+use crate::error::{AppError, AppResult};
 use crate::state::AppState;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct BrowserProfile {
+    pub id: String,
     pub name: String,
     pub path: String,
 }
@@ -23,16 +24,18 @@ pub struct ExtractedBookmark {
     pub url: String,
 }
 
-fn chromium_user_data_dir(browser: &str) -> Option<PathBuf> {
-    let local_app = std::env::var("LOCALAPPDATA").ok()?;
-    let rel = match browser {
-        "Google Chrome" | "chrome" => r"Google\Chrome\User Data",
-        "Microsoft Edge" | "edge" => r"Microsoft\Edge\User Data",
-        "Brave" | "brave" => r"BraveSoftware\Brave-Browser\User Data",
-        "Opera" | "opera" => r"Opera Software\Opera Stable",
-        _ => return None,
-    };
-    Some(PathBuf::from(local_app).join(rel))
+fn browser_data_dir(browser: &str) -> Option<PathBuf> {
+    let local_app = std::env::var("LOCALAPPDATA").ok();
+    let roaming_app = std::env::var("APPDATA").ok();
+    match browser.to_lowercase().as_str() {
+        "google chrome" | "chrome" => local_app.map(|l| PathBuf::from(l).join(r"Google\Chrome\User Data")),
+        "microsoft edge" | "edge" => local_app.map(|l| PathBuf::from(l).join(r"Microsoft\Edge\User Data")),
+        "brave" => local_app.map(|l| PathBuf::from(l).join(r"BraveSoftware\Brave-Browser\User Data")),
+        "yandex" | "yandex browser" => local_app.map(|l| PathBuf::from(l).join(r"Yandex\YandexBrowser\User Data")),
+        "opera" => roaming_app.map(|r| PathBuf::from(r).join(r"Opera Software\Opera Stable")),
+        "mozilla firefox" | "firefox" => roaming_app.map(|r| PathBuf::from(r).join(r"Mozilla\Firefox\Profiles")),
+        _ => None,
+    }
 }
 
 #[tauri::command]
@@ -41,48 +44,84 @@ pub fn import_get_profiles(
     browser: String,
 ) -> AppResult<Vec<BrowserProfile>> {
     state.password.check_auth(&state.db)?;
-    let mut profiles = Vec::new();
-
-    if browser.eq_ignore_ascii_case("firefox") || browser == "Mozilla Firefox" {
-        if let Ok(appdata) = std::env::var("APPDATA") {
-            let ff_dir = PathBuf::from(appdata).join(r"Mozilla\Firefox\Profiles");
-            if let Ok(entries) = fs::read_dir(ff_dir) {
-                for entry in entries.flatten() {
-                    let p = entry.path();
-                    if p.is_dir() && p.join("places.sqlite").exists() {
-                        profiles.push(BrowserProfile {
-                            name: entry.file_name().to_string_lossy().to_string(),
-                            path: p.to_string_lossy().to_string(),
-                        });
-                    }
-                }
-            }
-        }
-        return Ok(profiles);
+    let data_dir = browser_data_dir(&browser).ok_or_else(|| {
+        AppError::Message("Browser data not found on this computer. Ensure the browser is installed.".into())
+    })?;
+    if !data_dir.exists() {
+        return Err(AppError::Message(
+            "Browser data not found on this computer. Ensure the browser is installed.".into(),
+        ));
     }
 
-    if let Some(base) = chromium_user_data_dir(&browser) {
-        if base.join("Bookmarks").exists() {
-            profiles.push(BrowserProfile {
-                name: "Default".to_string(),
-                path: base.to_string_lossy().to_string(),
-            });
-        }
-        if let Ok(entries) = fs::read_dir(&base) {
+    let mut profiles = Vec::new();
+    let lower = browser.to_lowercase();
+
+    if lower == "firefox" || lower == "mozilla firefox" {
+        if let Ok(entries) = fs::read_dir(&data_dir) {
             for entry in entries.flatten() {
                 let p = entry.path();
-                if p.is_dir() && p.join("Bookmarks").exists() {
-                    let name = entry.file_name().to_string_lossy().to_string();
-                    if name == "Default" || name.starts_with("Profile ") {
-                        profiles.push(BrowserProfile {
-                            name,
-                            path: p.to_string_lossy().to_string(),
-                        });
-                    }
+                if p.is_dir() && p.join("places.sqlite").exists() {
+                    let dir_name = entry.file_name().to_string_lossy().to_string();
+                    let display = dir_name
+                        .split_once('.')
+                        .map(|(_, rest)| if rest.is_empty() { dir_name.clone() } else { rest.to_string() })
+                        .unwrap_or_else(|| dir_name.clone());
+                    profiles.push(BrowserProfile {
+                        id: dir_name,
+                        name: display,
+                        path: p.to_string_lossy().to_string(),
+                    });
+                }
+            }
+        }
+    } else if lower == "opera" {
+        if data_dir.join("Bookmarks").exists() {
+            profiles.push(BrowserProfile {
+                id: "default".to_string(),
+                name: "Default Profile".to_string(),
+                path: data_dir.to_string_lossy().to_string(),
+            });
+        }
+    } else if let Ok(entries) = fs::read_dir(&data_dir) {
+        for entry in entries.flatten() {
+            let p = entry.path();
+            if p.is_dir() && (p.join("Bookmarks").exists() || p.join("Preferences").exists()) {
+                let dir_name = entry.file_name().to_string_lossy().to_string();
+                if dir_name == "Default" || dir_name.starts_with("Profile ") || dir_name == "Guest Profile" {
+                    let prefs_name = fs::read_to_string(p.join("Preferences"))
+                        .ok()
+                        .and_then(|s| serde_json::from_str::<serde_json::Value>(&s).ok())
+                        .and_then(|v| {
+                            v.get("profile")
+                                .and_then(|pr| pr.get("name"))
+                                .and_then(|n| n.as_str())
+                                .map(|s| s.trim().to_string())
+                        })
+                        .filter(|s| !s.is_empty());
+
+                    let display = prefs_name.unwrap_or_else(|| {
+                        if dir_name == "Default" {
+                            "Default Profile".to_string()
+                        } else {
+                            dir_name.clone()
+                        }
+                    });
+                    profiles.push(BrowserProfile {
+                        id: dir_name,
+                        name: display,
+                        path: p.to_string_lossy().to_string(),
+                    });
                 }
             }
         }
     }
+
+    if profiles.is_empty() {
+        return Err(AppError::Message(
+            "No profiles with bookmarks found for this browser.".into(),
+        ));
+    }
+
     Ok(profiles)
 }
 
@@ -119,35 +158,41 @@ pub fn import_extract(
 ) -> AppResult<Vec<ExtractedBookmark>> {
     state.password.check_auth(&state.db)?;
     let p = PathBuf::from(&profile_path);
+    if !p.exists() {
+        return Err(AppError::Message("Profile path not found".into()));
+    }
     let mut out = Vec::new();
+    let lower = browser.to_lowercase();
 
-    if browser.eq_ignore_ascii_case("firefox") || browser == "Mozilla Firefox" {
+    if lower == "firefox" || lower == "mozilla firefox" {
         let places = p.join("places.sqlite");
-        if places.exists() {
-            let tmp = std::env::temp_dir().join(format!("lv_ff_{}.sqlite", rand::random::<u64>()));
-            let _ = fs::copy(&places, &tmp);
-            if let Ok(conn) = Connection::open(&tmp) {
-                if let Ok(mut stmt) = conn.prepare(
-                    "SELECT b.title, p.url FROM moz_bookmarks b JOIN moz_places p ON b.fk = p.id WHERE b.type = 1",
-                ) {
-                    if let Ok(rows) = stmt.query_map([], |r| {
-                        let t: Option<String> = r.get(0)?;
-                        let u: String = r.get(1)?;
-                        Ok((t, u))
-                    }) {
-                        for row in rows.flatten() {
-                            if row.1.starts_with("http://") || row.1.starts_with("https://") {
-                                out.push(ExtractedBookmark {
-                                    title: row.0.unwrap_or_else(|| row.1.clone()),
-                                    url: row.1,
-                                });
-                            }
-                        }
-                    }
+        if !places.exists() {
+            return Err(AppError::Message("places.sqlite not found".into()));
+        }
+        let tmp = std::env::temp_dir().join(format!("lv_ff_{}.sqlite", rand::random::<u64>()));
+        fs::copy(&places, &tmp)?;
+        let res = (|| -> AppResult<()> {
+            let conn = Connection::open(&tmp)?;
+            let mut stmt = conn.prepare(
+                "SELECT b.title, p.url FROM moz_bookmarks b JOIN moz_places p ON b.fk = p.id WHERE b.type = 1 AND p.url LIKE 'http%'",
+            )?;
+            let rows = stmt.query_map([], |r| {
+                let t: Option<String> = r.get(0)?;
+                let u: String = r.get(1)?;
+                Ok((t, u))
+            })?;
+            for row in rows.flatten() {
+                if row.1.starts_with("http://") || row.1.starts_with("https://") {
+                    out.push(ExtractedBookmark {
+                        title: row.0.unwrap_or_else(|| row.1.clone()),
+                        url: row.1,
+                    });
                 }
             }
-            let _ = fs::remove_file(tmp);
-        }
+            Ok(())
+        })();
+        let _ = fs::remove_file(tmp);
+        res?;
         return Ok(out);
     }
 

@@ -1,4 +1,5 @@
 use serde::{Deserialize, Serialize};
+use std::collections::HashMap;
 use std::path::PathBuf;
 use std::process::Command;
 use tauri::{AppHandle, State};
@@ -135,18 +136,34 @@ pub fn settings_set_default_browser(
 #[tauri::command]
 pub fn settings_get_browser_statuses(
     state: State<'_, AppState>,
-) -> AppResult<Vec<BrowserStatusInfo>> {
+) -> AppResult<HashMap<String, BrowserStatusInfo>> {
     state.password.check_auth(&state.db)?;
-    let mut out = Vec::new();
+    let mut out = HashMap::new();
     for &b in SPECIFIC_BROWSERS {
         let (path, is_custom) = resolve_browser_path(&state, b);
-        out.push(BrowserStatusInfo {
-            name: b.to_string(),
-            detected: path.is_some(),
-            path,
-            is_custom,
+        out.insert(
+            b.to_string(),
+            BrowserStatusInfo {
+                name: b.to_string(),
+                detected: path.is_some(),
+                path,
+                is_custom,
+            },
+        );
+    }
+
+    // Persist validated browser statuses in application_settings
+    if let Ok(json) = serde_json::to_string(&out) {
+        let _ = state.db.with_db(|conn| {
+            conn.execute(
+                "INSERT INTO application_settings (key, value) VALUES ('browser_statuses_cache', ?1)
+                 ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+                [&json],
+            )?;
+            Ok(())
         });
     }
+
     Ok(out)
 }
 

@@ -1,5 +1,5 @@
 use std::sync::Arc;
-use tauri::{AppHandle, State};
+use tauri::{AppHandle, Emitter, State};
 
 use crate::error::AppResult;
 use crate::state::AppState;
@@ -27,6 +27,7 @@ pub fn auth_verify_password(
 ) -> AppResult<bool> {
     let ok = state.password.verify_password(&state.db, &password)?;
     if ok {
+        let _ = app.emit("auth:unlocked", ());
         state.enrichment.start_job(
             app,
             Arc::clone(&state.db),

@@ -1,6 +1,7 @@
 use rusqlite::params;
 use scraper::{Html, Selector};
-use std::collections::HashSet;
+use serde::Serialize;
+use std::collections::{BTreeMap, HashSet};
 use std::fs;
 use std::sync::Arc;
 use tauri::{AppHandle, Emitter, State};
@@ -11,6 +12,23 @@ use crate::commands::bookmarks::row_to_bookmark;
 use crate::error::AppResult;
 use crate::models::{Bookmark, ExportFilterOptions, HtmlImportResult};
 use crate::state::AppState;
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct BookmarkExportItem {
+    id: i64,
+    url: String,
+    title: Option<String>,
+    description: Option<String>,
+    notes: Option<String>,
+    domain: Option<String>,
+    collections: Vec<String>,
+    tags: Vec<String>,
+    is_favorite: bool,
+    is_important: bool,
+    created_at: String,
+    updated_at: String,
+}
 
 fn html_escape(s: &str) -> String {
     s.replace('&', "&amp;")
@@ -50,61 +68,104 @@ pub async fn exchange_export(
     };
 
     let include_trash = options.include_recycle_bin.unwrap_or(false);
-    let bookmarks: Vec<Bookmark> = state.db.with_db(|conn| {
+    let items: Vec<BookmarkExportItem> = state.db.with_db(|conn| {
         let sql = if options.scope == "collection" {
             if include_trash {
-                "SELECT b.* FROM bookmarks b JOIN bookmark_collections bc ON b.id = bc.bookmark_id WHERE bc.collection_id = ?1 ORDER BY b.created_at DESC"
+                "SELECT b.* FROM bookmarks b JOIN bookmark_collections bc ON b.id = bc.bookmark_id WHERE bc.collection_id = ?1 ORDER BY b.id ASC"
             } else {
-                "SELECT b.* FROM bookmarks b JOIN bookmark_collections bc ON b.id = bc.bookmark_id WHERE bc.collection_id = ?1 AND b.deleted_at IS NULL ORDER BY b.created_at DESC"
+                "SELECT b.* FROM bookmarks b JOIN bookmark_collections bc ON b.id = bc.bookmark_id WHERE bc.collection_id = ?1 AND b.deleted_at IS NULL ORDER BY b.id ASC"
             }
         } else if options.scope == "tag" {
             if include_trash {
-                "SELECT b.* FROM bookmarks b JOIN bookmark_tags bt ON b.id = bt.bookmark_id WHERE bt.tag_id = ?1 ORDER BY b.created_at DESC"
+                "SELECT b.* FROM bookmarks b JOIN bookmark_tags bt ON b.id = bt.bookmark_id WHERE bt.tag_id = ?1 ORDER BY b.id ASC"
             } else {
-                "SELECT b.* FROM bookmarks b JOIN bookmark_tags bt ON b.id = bt.bookmark_id WHERE bt.tag_id = ?1 AND b.deleted_at IS NULL ORDER BY b.created_at DESC"
+                "SELECT b.* FROM bookmarks b JOIN bookmark_tags bt ON b.id = bt.bookmark_id WHERE bt.tag_id = ?1 AND b.deleted_at IS NULL ORDER BY b.id ASC"
             }
         } else if include_trash {
-            "SELECT * FROM bookmarks ORDER BY created_at DESC"
+            "SELECT * FROM bookmarks ORDER BY id ASC"
         } else {
-            "SELECT * FROM bookmarks WHERE deleted_at IS NULL ORDER BY created_at DESC"
+            "SELECT * FROM bookmarks WHERE deleted_at IS NULL ORDER BY id ASC"
         };
 
         let mut stmt = conn.prepare(sql)?;
-        let mut out = Vec::new();
-        if options.scope == "collection" {
+        let bookmarks: Vec<Bookmark> = if options.scope == "collection" {
             let cid = options.collection_id.unwrap_or(0);
-            let rows = stmt.query_map([cid], row_to_bookmark)?;
-            for r in rows {
-                out.push(r?);
-            }
+            stmt.query_map([cid], row_to_bookmark)?
+                .collect::<Result<Vec<_>, _>>()?
         } else if options.scope == "tag" {
             let tid = options.tag_id.unwrap_or(0);
-            let rows = stmt.query_map([tid], row_to_bookmark)?;
-            for r in rows {
-                out.push(r?);
-            }
+            stmt.query_map([tid], row_to_bookmark)?
+                .collect::<Result<Vec<_>, _>>()?
         } else {
-            let rows = stmt.query_map([], row_to_bookmark)?;
-            for r in rows {
-                out.push(r?);
-            }
+            stmt.query_map([], row_to_bookmark)?
+                .collect::<Result<Vec<_>, _>>()?
+        };
+
+        let mut col_stmt = conn.prepare(
+            "SELECT c.name FROM collections c
+             JOIN bookmark_collections bc ON c.id = bc.collection_id
+             WHERE bc.bookmark_id = ?1 AND (c.deleted_at IS NULL OR ?2 = 1)
+             ORDER BY c.name ASC",
+        )?;
+        let mut tag_stmt = conn.prepare(
+            "SELECT t.name FROM tags t
+             JOIN bookmark_tags bt ON t.id = bt.tag_id
+             WHERE bt.bookmark_id = ?1
+             ORDER BY t.name ASC",
+        )?;
+        let mut dom_stmt = conn.prepare("SELECT domain FROM domains WHERE id = ?1")?;
+
+        let inc_flag: i64 = if include_trash { 1 } else { 0 };
+        let mut out = Vec::with_capacity(bookmarks.len());
+        for b in bookmarks {
+            let domain = b.domain_id.and_then(|did| {
+                dom_stmt.query_row([did], |r| r.get::<_, String>(0)).ok()
+            });
+            let collections = col_stmt
+                .query_map(params![b.id, inc_flag], |r| r.get::<_, String>(0))?
+                .filter_map(|r| r.ok())
+                .collect();
+            let tags = tag_stmt
+                .query_map([b.id], |r| r.get::<_, String>(0))?
+                .filter_map(|r| r.ok())
+                .collect();
+
+            out.push(BookmarkExportItem {
+                id: b.id,
+                url: b.url,
+                title: b.title,
+                description: b.description,
+                notes: b.notes,
+                domain,
+                collections,
+                tags,
+                is_favorite: b.is_favorite,
+                is_important: b.is_important,
+                created_at: b.created_at,
+                updated_at: b.updated_at,
+            });
         }
         Ok(out)
     })?;
 
-    let total = bookmarks.len();
+    let total = items.len();
     let content = match options.format.as_str() {
-        "json" => serde_json::to_string_pretty(&bookmarks)?,
+        "json" => serde_json::to_string_pretty(&items)?,
         "csv" => {
-            let mut lines = vec!["id,url,title,description,notes,is_favorite,is_important,created_at".to_string()];
-            for b in &bookmarks {
+            let mut lines = vec![
+                "id,url,title,description,notes,domain,collections,tags,is_favorite,is_important,created_at".to_string(),
+            ];
+            for b in &items {
                 lines.push(format!(
-                    "{},{},{},{},{},{},{},{}",
+                    "{},{},{},{},{},{},{},{},{},{},{}",
                     b.id,
                     csv_escape(&b.url),
                     csv_escape(b.title.as_deref().unwrap_or("")),
                     csv_escape(b.description.as_deref().unwrap_or("")),
                     csv_escape(b.notes.as_deref().unwrap_or("")),
+                    csv_escape(b.domain.as_deref().unwrap_or("")),
+                    csv_escape(&b.collections.join("; ")),
+                    csv_escape(&b.tags.join("; ")),
                     b.is_favorite,
                     b.is_important,
                     csv_escape(&b.created_at)
@@ -114,22 +175,65 @@ pub async fn exchange_export(
         }
         _ => {
             let mut html = String::from(
-                "<!DOCTYPE NETSCAPE-Bookmark-file-1>\n<META HTTP-EQUIV=\"Content-Type\" CONTENT=\"text/html; charset=UTF-8\">\n<TITLE>LinkVault Bookmarks</TITLE>\n<H1>LinkVault Bookmarks</H1>\n<DL><p>\n",
+                "<!DOCTYPE NETSCAPE-Bookmark-file-1>\n<META HTTP-EQUIV=\"Content-Type\" CONTENT=\"text/html; charset=UTF-8\">\n<TITLE>Bookmarks</TITLE>\n<H1>Bookmarks</H1>\n<DL><p>\n",
             );
-            for b in &bookmarks {
+            let mut by_col: BTreeMap<String, Vec<&BookmarkExportItem>> = BTreeMap::new();
+            let mut uncategorized: Vec<&BookmarkExportItem> = Vec::new();
+            for b in &items {
+                if b.collections.is_empty() {
+                    uncategorized.push(b);
+                } else {
+                    for col in &b.collections {
+                        by_col.entry(col.clone()).or_default().push(b);
+                    }
+                }
+            }
+
+            let render_bm = |out: &mut String, b: &BookmarkExportItem, indent: &str| {
                 let title = b.title.as_deref().unwrap_or(&b.url);
-                html.push_str(&format!(
-                    "  <DT><A HREF=\"{}\">{}</A>\n",
+                let tags_attr = if b.tags.is_empty() {
+                    String::new()
+                } else {
+                    format!(" TAGS=\"{}\"", html_escape(&b.tags.join(",")))
+                };
+                out.push_str(&format!(
+                    "{indent}<DT><A HREF=\"{}\"{}>{}</A>\n",
                     html_escape(&b.url),
+                    tags_attr,
                     html_escape(title)
                 ));
+                if b.description.is_some() || b.notes.is_some() {
+                    let combined = format!(
+                        "{}\n{}",
+                        b.description.as_deref().unwrap_or(""),
+                        b.notes.as_deref().unwrap_or("")
+                    )
+                    .trim()
+                    .to_string();
+                    if !combined.is_empty() {
+                        out.push_str(&format!("{indent}<DD>{}\n", html_escape(&combined)));
+                    }
+                }
+            };
+
+            for (col_name, list) in by_col {
+                html.push_str(&format!("    <DT><H3>{}</H3>\n    <DL><p>\n", html_escape(&col_name)));
+                for b in list {
+                    render_bm(&mut html, b, "        ");
+                }
+                html.push_str("    </DL><p>\n");
+            }
+            for b in uncategorized {
+                render_bm(&mut html, b, "    ");
             }
             html.push_str("</DL><p>\n");
             html
         }
     };
 
-    let dest = file_path.into_path().map_err(|e| crate::error::AppError::Message(e.to_string()))?;
+    let dest = file_path
+        .into_path()
+        .map_err(|e| crate::error::AppError::Message(e.to_string()))?;
     fs::write(&dest, content)?;
 
     Ok(serde_json::json!({
@@ -157,7 +261,9 @@ pub async fn exchange_import_html(
         return Ok(serde_json::json!({ "success": false, "canceled": true }));
     };
 
-    let path = file_path.into_path().map_err(|e| crate::error::AppError::Message(e.to_string()))?;
+    let path = file_path
+        .into_path()
+        .map_err(|e| crate::error::AppError::Message(e.to_string()))?;
     let html_content = fs::read_to_string(&path)?;
     let doc = Html::parse_document(&html_content);
     let sel = Selector::parse("a").unwrap();
@@ -228,7 +334,7 @@ pub async fn exchange_import_html(
                 "INSERT INTO bookmarks (url, title, domain_id, thumbnail_path) VALUES (?1, ?2, ?3, 'pending')",
                 params![url, final_title, domain_id],
             )?;
-            let bm_id = conn.last_insert_rowid();
+            let bm_id = tx.last_insert_rowid();
 
             for tag_name in tags {
                 let tag_id: i64 = match tx
