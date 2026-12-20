@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { Bookmark, Collection } from '../types/models';
+import { getAssetUrl } from '../lib/tauriBridge';
 import {
   Trash2,
   RotateCcw,
@@ -397,8 +398,8 @@ export const RecycleBinPage: React.FC<RecycleBinPageProps> = ({
                       bookmark.thumbnail_path !== 'pending' &&
                       !hasImgError
                   );
-                  const imageUrl = hasValidThumbnail
-                    ? `asset://${bookmark.thumbnail_path}`
+                  const imageUrl = hasValidThumbnail && bookmark.thumbnail_path
+                    ? getAssetUrl(bookmark.thumbnail_path)
                     : hostname && !hasImgError
                     ? `https://www.google.com/s2/favicons?domain=${hostname}&sz=128`
                     : null;

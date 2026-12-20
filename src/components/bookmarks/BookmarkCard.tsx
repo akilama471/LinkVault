@@ -7,6 +7,7 @@ import { useToast } from '../../context/ToastContext';
 import { BookmarkContextMenu } from './BookmarkContextMenu';
 import { DeleteBookmarkModal } from './DeleteBookmarkModal';
 import { ViewMode } from '../common/ViewModeToggle';
+import { getAssetUrl } from '../../lib/tauriBridge';
 
 export interface BookmarkCardProps {
   bookmark: BookmarkModel;
@@ -105,8 +106,8 @@ export const BookmarkCard: React.FC<BookmarkCardProps> = ({
     : null;
 
   const hasValidThumbnail = Boolean(bookmark.thumbnail_path && bookmark.thumbnail_path !== 'pending' && !imgError);
-  const imageUrl = hasValidThumbnail
-    ? `asset://${bookmark.thumbnail_path}`
+  const imageUrl = hasValidThumbnail && bookmark.thumbnail_path
+    ? getAssetUrl(bookmark.thumbnail_path)
     : fallbackUrl;
 
   const isFavicon = !hasValidThumbnail;

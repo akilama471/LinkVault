@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { Domain } from '../../types/models';
 import { Trash2, AlertTriangle, Globe, X, Loader2, Check } from 'lucide-react';
 import clsx from 'clsx';
+import { getAssetUrl } from '../../lib/tauriBridge';
 
 interface DeleteDomainModalProps {
   domain: Domain;
@@ -43,7 +44,7 @@ export const DeleteDomainModal: React.FC<DeleteDomainModalProps> = ({
   };
 
   const displayName = domain.display_name || domain.domain;
-  const iconUrl = domain.favicon_path ? `asset://${domain.favicon_path}` : null;
+  const iconUrl = domain.favicon_path ? getAssetUrl(domain.favicon_path) : null;
 
   return (
     <div 

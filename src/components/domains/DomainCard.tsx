@@ -2,6 +2,7 @@ import React, { useState, useRef, useEffect } from 'react';
 import { Domain } from '../../types/models';
 import { Globe, RotateCw, MoreVertical, Loader2 } from 'lucide-react';
 import clsx from 'clsx';
+import { getAssetUrl } from '../../lib/tauriBridge';
 
 interface DomainCardProps {
   domain: Domain;
@@ -90,7 +91,7 @@ export const DomainCard: React.FC<DomainCardProps> = ({
   };
 
   const iconUrl = (!imgError && domain.favicon_path)
-    ? `asset://${domain.favicon_path}`
+    ? getAssetUrl(domain.favicon_path)
     : (!imgError ? `https://www.google.com/s2/favicons?domain=${domain.domain}&sz=64` : null);
 
   const handleContextMenu = (e: React.MouseEvent) => {

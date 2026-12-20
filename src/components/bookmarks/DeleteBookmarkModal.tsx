@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { Bookmark } from '../../types/models';
 import { Trash2, AlertTriangle, Globe, X, Loader2 } from 'lucide-react';
 import clsx from 'clsx';
+import { getAssetUrl } from '../../lib/tauriBridge';
 
 interface DeleteBookmarkModalProps {
   bookmark: Bookmark;
@@ -50,8 +51,8 @@ export const DeleteBookmarkModal: React.FC<DeleteBookmarkModalProps> = ({
   const hasValidThumbnail = Boolean(
     bookmark.thumbnail_path && bookmark.thumbnail_path !== 'pending' && !imgError
   );
-  const iconUrl = hasValidThumbnail
-    ? `asset://${bookmark.thumbnail_path}`
+  const iconUrl = hasValidThumbnail && bookmark.thumbnail_path
+    ? getAssetUrl(bookmark.thumbnail_path)
     : hostname && !imgError
     ? `https://www.google.com/s2/favicons?domain=${hostname}&sz=64`
     : null;
