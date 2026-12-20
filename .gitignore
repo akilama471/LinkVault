@@ -3,6 +3,8 @@ node_modules
 /dist
 /dist-electron
 /release
+src-tauri/target/
+src-tauri/gen/
 
 # local env files
 .env
