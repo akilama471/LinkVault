@@ -78,6 +78,7 @@ export const CollectionsPage: React.FC<CollectionsPageProps> = ({
         </div>
         <CollectionsView
           collections={collections}
+          bookmarks={bookmarks}
           loading={loading}
           isCreateModalOpen={isCreateModalOpen}
           onOpenCreateModal={() => setIsCreateModalOpen(true)}
@@ -86,6 +87,8 @@ export const CollectionsPage: React.FC<CollectionsPageProps> = ({
           onCreateCollection={createCollection}
           onRenameCollection={renameCollection}
           onDeleteCollection={deleteCollection}
+          onGetCollectionBookmarkIds={getBookmarkIds}
+          onBulkUpdateBookmarks={onBulkUpdateBookmarks}
         />
       </>
     );

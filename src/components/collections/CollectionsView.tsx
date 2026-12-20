@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Collection } from '../../types/models';
+import { Bookmark, Collection } from '../../types/models';
 import { CollectionCard } from './CollectionCard';
 import { CollectionContextMenu } from './CollectionContextMenu';
 import { DeleteCollectionModal } from './DeleteCollectionModal';
@@ -10,6 +10,7 @@ import { useSidebar } from '../../context/SidebarContext';
 
 interface CollectionsViewProps {
   collections: Collection[];
+  bookmarks?: Bookmark[];
   loading: boolean;
   isCreateModalOpen?: boolean;
   onOpenCreateModal?: () => void;
@@ -18,10 +19,13 @@ interface CollectionsViewProps {
   onCreateCollection: (name: string, desc?: string) => Promise<{ success: boolean; data?: Collection; error?: string } | any>;
   onRenameCollection: (id: number, newName: string, desc?: string) => Promise<{ success: boolean; data?: Collection; error?: string } | any>;
   onDeleteCollection: (id: number, deleteBookmarks: boolean) => Promise<{ success: boolean; error?: string } | any>;
+  onGetCollectionBookmarkIds?: (collectionId: number) => Promise<number[]>;
+  onBulkUpdateBookmarks?: (ids: number[], data: Partial<Bookmark>) => Promise<{ success: boolean; count?: number; error?: string }>;
 }
 
 export const CollectionsView: React.FC<CollectionsViewProps> = ({
   collections,
+  bookmarks = [],
   loading,
   isCreateModalOpen = false,
   onOpenCreateModal,
@@ -30,6 +34,8 @@ export const CollectionsView: React.FC<CollectionsViewProps> = ({
   onCreateCollection,
   onRenameCollection,
   onDeleteCollection,
+  onGetCollectionBookmarkIds,
+  onBulkUpdateBookmarks,
 }) => {
   const { success, error } = useToast();
   const { collapsed: sidebarCollapsed } = useSidebar();
@@ -39,7 +45,21 @@ export const CollectionsView: React.FC<CollectionsViewProps> = ({
     collection: Collection;
     x: number;
     y: number;
+    bookmarkIds: number[];
   } | null>(null);
+
+  const openContextMenu = async (col: Collection, x: number, y: number) => {
+    window.dispatchEvent(new CustomEvent('close-context-menus'));
+    let bookmarkIds: number[] = [];
+    if (onGetCollectionBookmarkIds) {
+      try {
+        bookmarkIds = await onGetCollectionBookmarkIds(col.id);
+      } catch {
+        bookmarkIds = [];
+      }
+    }
+    setContextMenu({ collection: col, x, y, bookmarkIds });
+  };
   const [deleteModal, setDeleteModal] = useState<{
     collection: Collection;
     bookmarkCount: number;
@@ -141,21 +161,11 @@ export const CollectionsView: React.FC<CollectionsViewProps> = ({
                 onContextMenu={(e) => {
                   e.preventDefault();
                   e.stopPropagation();
-                  window.dispatchEvent(new CustomEvent('close-context-menus'));
-                  setContextMenu({
-                    collection: col,
-                    x: e.clientX,
-                    y: e.clientY,
-                  });
+                  openContextMenu(col, e.clientX, e.clientY);
                 }}
                 onOpenMenu={(e) => {
                   const rect = (e.currentTarget as HTMLElement).getBoundingClientRect();
-                  window.dispatchEvent(new CustomEvent('close-context-menus'));
-                  setContextMenu({
-                    collection: col,
-                    x: rect.left,
-                    y: rect.bottom + 4,
-                  });
+                  openContextMenu(col, rect.left, rect.bottom + 4);
                 }}
               />
             );
@@ -170,8 +180,41 @@ export const CollectionsView: React.FC<CollectionsViewProps> = ({
           y={contextMenu.y}
           collection={contextMenu.collection}
           bookmarkCount={getBookmarkCount(contextMenu.collection)}
+          activeHideMode={(() => {
+            const list = bookmarks.filter((b) => contextMenu.bookmarkIds.includes(b.id));
+            if (list.length === 0) return 0;
+            if (list.every((b) => (b.hide_mode ?? 0) === 1)) return 1;
+            if (list.every((b) => (b.hide_mode ?? 0) === 2)) return 2;
+            return 0;
+          })()}
           onClose={() => setContextMenu(null)}
           onRename={() => setRenamingId(contextMenu.collection.id)}
+          onUpdateHideMode={
+            onBulkUpdateBookmarks
+              ? async (mode) => {
+                  const ids = contextMenu.bookmarkIds;
+                  if (ids.length === 0) {
+                    error('No Links', 'This collection has no bookmarks to update.');
+                    return;
+                  }
+                  const res = await onBulkUpdateBookmarks(ids, { hide_mode: mode });
+                  if (res.success) {
+                    const label =
+                      mode === 0
+                        ? 'Visible everywhere'
+                        : mode === 1
+                        ? 'Hidden from All Bookmarks'
+                        : 'Hidden everywhere';
+                    success(
+                      'Visibility Updated',
+                      `Updated ${ids.length} link(s) in ${contextMenu.collection.name} to "${label}".`
+                    );
+                  } else {
+                    error('Update Failed', res.error || 'Failed to update bookmark visibility.');
+                  }
+                }
+              : undefined
+          }
           onOpenDeleteModal={() => {
             setDeleteModal({
               collection: contextMenu.collection,
