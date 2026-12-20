@@ -1,5 +1,5 @@
 use rusqlite::params;
-use scraper::{Html, Selector};
+use scraper::{ElementRef, Html, Selector};
 use serde::Serialize;
 use std::collections::{BTreeMap, HashSet};
 use std::fs;
@@ -28,6 +28,132 @@ struct BookmarkExportItem {
     is_important: bool,
     created_at: String,
     updated_at: String,
+}
+
+#[derive(Debug, Clone)]
+struct ParsedHtmlBookmark {
+    url: String,
+    title: String,
+    tags: Vec<String>,
+    collections: Vec<String>,
+}
+
+fn parse_netscape_html(html_content: &str) -> Vec<ParsedHtmlBookmark> {
+    let doc = Html::parse_document(html_content);
+    let mut results = Vec::new();
+
+    fn walk_dl(dl: ElementRef<'_>, folder_stack: &[String], out: &mut Vec<ParsedHtmlBookmark>) {
+        let mut pending_folder: Option<String> = None;
+
+        for child in dl.children() {
+            let Some(el) = ElementRef::wrap(child) else {
+                continue;
+            };
+            let tag_name = el.value().name();
+
+            if tag_name.eq_ignore_ascii_case("dt") {
+                let mut found_h3: Option<String> = None;
+                let mut nested_dl: Option<ElementRef<'_>> = None;
+
+                for dt_child in el.children() {
+                    let Some(sub) = ElementRef::wrap(dt_child) else {
+                        continue;
+                    };
+                    let sub_name = sub.value().name();
+                    if sub_name.eq_ignore_ascii_case("h3") {
+                        let name = sub.text().collect::<String>().trim().to_string();
+                        if !name.is_empty() {
+                            found_h3 = Some(name);
+                        }
+                    } else if sub_name.eq_ignore_ascii_case("a") {
+                        if let Some(href) = sub.value().attr("href") {
+                            let href = href.trim();
+                            if href.starts_with("http://") || href.starts_with("https://") {
+                                let title = sub.text().collect::<String>().trim().to_string();
+                                let tags: Vec<String> = sub
+                                    .value()
+                                    .attr("tags")
+                                    .map(|t| {
+                                        t.split(',')
+                                            .map(|s| s.trim().to_string())
+                                            .filter(|s| !s.is_empty())
+                                            .collect()
+                                    })
+                                    .unwrap_or_default();
+                                let collections = folder_stack.last().cloned().into_iter().collect();
+                                out.push(ParsedHtmlBookmark {
+                                    url: href.to_string(),
+                                    title,
+                                    tags,
+                                    collections,
+                                });
+                            }
+                        }
+                    } else if sub_name.eq_ignore_ascii_case("dl") {
+                        nested_dl = Some(sub);
+                    }
+                }
+
+                if let Some(folder_name) = found_h3 {
+                    if let Some(dl_el) = nested_dl {
+                        let mut next_stack = folder_stack.to_vec();
+                        next_stack.push(folder_name);
+                        walk_dl(dl_el, &next_stack, out);
+                        pending_folder = None;
+                    } else {
+                        pending_folder = Some(folder_name);
+                    }
+                } else if let Some(dl_el) = nested_dl {
+                    walk_dl(dl_el, folder_stack, out);
+                }
+            } else if tag_name.eq_ignore_ascii_case("dl") {
+                if let Some(folder_name) = pending_folder.take() {
+                    let mut next_stack = folder_stack.to_vec();
+                    next_stack.push(folder_name);
+                    walk_dl(el, &next_stack, out);
+                } else {
+                    walk_dl(el, folder_stack, out);
+                }
+            }
+        }
+    }
+
+    if let Ok(dl_sel) = Selector::parse("dl") {
+        if let Some(root_dl) = doc.select(&dl_sel).next() {
+            walk_dl(root_dl, &[], &mut results);
+        }
+    }
+
+    if results.is_empty() {
+        if let Ok(a_sel) = Selector::parse("a") {
+            for el in doc.select(&a_sel) {
+                if let Some(href) = el.value().attr("href") {
+                    let href = href.trim();
+                    if href.starts_with("http://") || href.starts_with("https://") {
+                        let title = el.text().collect::<String>().trim().to_string();
+                        let tags: Vec<String> = el
+                            .value()
+                            .attr("tags")
+                            .map(|t| {
+                                t.split(',')
+                                    .map(|s| s.trim().to_string())
+                                    .filter(|s| !s.is_empty())
+                                    .collect()
+                            })
+                            .unwrap_or_default();
+                        results.push(ParsedHtmlBookmark {
+                            url: href.to_string(),
+                            title,
+                            tags,
+                            collections: Vec::new(),
+                        });
+                    }
+                }
+            }
+        }
+    }
+
+    results
 }
 
 fn html_escape(s: &str) -> String {
@@ -265,78 +391,85 @@ pub async fn exchange_import_html(
         .into_path()
         .map_err(|e| crate::error::AppError::Message(e.to_string()))?;
     let html_content = fs::read_to_string(&path)?;
-    let doc = Html::parse_document(&html_content);
-    let sel = Selector::parse("a").unwrap();
-
-    let mut entries: Vec<(String, String, Vec<String>)> = Vec::new();
-    for el in doc.select(&sel) {
-        if let Some(href) = el.value().attr("href") {
-            if href.starts_with("http://") || href.starts_with("https://") {
-                let title = el.text().collect::<String>().trim().to_string();
-                let tags: Vec<String> = el
-                    .value()
-                    .attr("tags")
-                    .map(|t| {
-                        t.split(',')
-                            .map(|s| s.trim().to_string())
-                            .filter(|s| !s.is_empty())
-                            .collect()
-                    })
-                    .unwrap_or_default();
-                entries.push((href.to_string(), title, tags));
-            }
-        }
-    }
+    let entries = parse_netscape_html(&html_content);
 
     let total = entries.len();
     let mut imported = 0usize;
     let mut duplicates = 0usize;
     let mut created_tags = HashSet::new();
+    let mut created_collections = HashSet::new();
 
     state.db.with_db(|conn| {
         let tx = conn.unchecked_transaction()?;
-        for (url, title, tags) in &entries {
-            let exists: bool = tx
+        for entry in &entries {
+            let existing_id: Option<i64> = tx
                 .query_row(
-                    "SELECT COUNT(*) FROM bookmarks WHERE url = ?1",
-                    [url],
-                    |r| r.get::<_, i64>(0),
-                )
-                .map(|c| c > 0)
-                .unwrap_or(false);
-            if exists {
-                duplicates += 1;
-                continue;
-            }
-
-            let domain_name = Url::parse(url)
-                .ok()
-                .and_then(|u| u.host_str().map(|h| h.to_string()))
-                .unwrap_or_else(|| "unknown".to_string());
-
-            let domain_id: i64 = match tx
-                .query_row(
-                    "SELECT id FROM domains WHERE domain = ?1",
-                    [&domain_name],
+                    "SELECT id FROM bookmarks WHERE url = ?1",
+                    [&entry.url],
                     |r| r.get(0),
                 )
-                .ok()
-            {
-                Some(id) => id,
-                None => {
-                    tx.execute("INSERT INTO domains (domain) VALUES (?1)", [&domain_name])?;
-                    tx.last_insert_rowid()
-                }
+                .ok();
+
+            let bm_id = if let Some(eid) = existing_id {
+                duplicates += 1;
+                eid
+            } else {
+                let domain_name = Url::parse(&entry.url)
+                    .ok()
+                    .and_then(|u| u.host_str().map(|h| h.to_string()))
+                    .unwrap_or_else(|| "unknown".to_string());
+
+                let domain_id: i64 = match tx
+                    .query_row(
+                        "SELECT id FROM domains WHERE domain = ?1",
+                        [&domain_name],
+                        |r| r.get(0),
+                    )
+                    .ok()
+                {
+                    Some(id) => id,
+                    None => {
+                        tx.execute("INSERT INTO domains (domain) VALUES (?1)", [&domain_name])?;
+                        tx.last_insert_rowid()
+                    }
+                };
+
+                let final_title = if entry.title.is_empty() {
+                    &domain_name
+                } else {
+                    &entry.title
+                };
+                tx.execute(
+                    "INSERT INTO bookmarks (url, title, domain_id, thumbnail_path) VALUES (?1, ?2, ?3, 'pending')",
+                    params![entry.url, final_title, domain_id],
+                )?;
+                imported += 1;
+                tx.last_insert_rowid()
             };
 
-            let final_title = if title.is_empty() { &domain_name } else { title };
-            tx.execute(
-                "INSERT INTO bookmarks (url, title, domain_id, thumbnail_path) VALUES (?1, ?2, ?3, 'pending')",
-                params![url, final_title, domain_id],
-            )?;
-            let bm_id = tx.last_insert_rowid();
+            for col_name in &entry.collections {
+                let col_id: i64 = match tx
+                    .query_row(
+                        "SELECT id FROM collections WHERE LOWER(name) = LOWER(?1) AND deleted_at IS NULL",
+                        [col_name],
+                        |r| r.get(0),
+                    )
+                    .ok()
+                {
+                    Some(id) => id,
+                    None => {
+                        tx.execute("INSERT INTO collections (name) VALUES (?1)", [col_name])?;
+                        created_collections.insert(col_name.to_lowercase());
+                        tx.last_insert_rowid()
+                    }
+                };
+                tx.execute(
+                    "INSERT OR IGNORE INTO bookmark_collections (bookmark_id, collection_id) VALUES (?1, ?2)",
+                    params![bm_id, col_id],
+                )?;
+            }
 
-            for tag_name in tags {
+            for tag_name in &entry.tags {
                 let tag_id: i64 = match tx
                     .query_row(
                         "SELECT id FROM tags WHERE LOWER(name) = LOWER(?1)",
@@ -357,13 +490,13 @@ pub async fn exchange_import_html(
                     params![bm_id, tag_id],
                 )?;
             }
-            imported += 1;
         }
         tx.commit()?;
         Ok(())
     })?;
 
     let _ = app.emit("bookmarks:updated", ());
+    let _ = app.emit("collections:updated", ());
     let _ = app.emit("tags:updated", ());
     let _ = app.emit("domains:updated", ());
     if imported > 0 {
@@ -380,7 +513,7 @@ pub async fn exchange_import_html(
         imported,
         duplicates,
         total,
-        collections_created: 0,
+        collections_created: created_collections.len(),
         tags_created: created_tags.len(),
     };
     Ok(serde_json::json!({ "success": true, "data": res }))
@@ -429,4 +562,29 @@ pub fn exchange_get_metadata(state: State<'_, AppState>) -> AppResult<serde_json
             }
         }))
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn parses_netscape_h3_folders_and_tags() {
+        let html = r#"<!DOCTYPE NETSCAPE-Bookmark-file-1>
+        <DL><p>
+            <DT><H3>Dev Tools</H3>
+            <DL><p>
+                <DT><A HREF="https://rust-lang.org" TAGS="rust,systems">Rust</A>
+            </DL><p>
+            <DT><A HREF="https://example.com">Example</A>
+        </DL><p>"#;
+
+        let parsed = parse_netscape_html(html);
+        assert_eq!(parsed.len(), 2);
+        assert_eq!(parsed[0].url, "https://rust-lang.org");
+        assert_eq!(parsed[0].collections, vec!["Dev Tools".to_string()]);
+        assert_eq!(parsed[0].tags, vec!["rust".to_string(), "systems".to_string()]);
+        assert_eq!(parsed[1].url, "https://example.com");
+        assert!(parsed[1].collections.is_empty());
+    }
 }
