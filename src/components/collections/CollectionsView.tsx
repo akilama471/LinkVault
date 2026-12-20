@@ -6,6 +6,7 @@ import { DeleteCollectionModal } from './DeleteCollectionModal';
 import { CreateCollectionModal } from './CreateCollectionModal';
 import { Folder, Loader2, Plus } from 'lucide-react';
 import { useToast } from '../../context/ToastContext';
+import { useSidebar } from '../../context/SidebarContext';
 
 interface CollectionsViewProps {
   collections: Collection[];
@@ -31,6 +32,7 @@ export const CollectionsView: React.FC<CollectionsViewProps> = ({
   onDeleteCollection,
 }) => {
   const { success, error } = useToast();
+  const { collapsed: sidebarCollapsed } = useSidebar();
   const [localCreateModalOpen, setLocalCreateModalOpen] = useState(false);
   const [renamingId, setRenamingId] = useState<number | null>(null);
   const [contextMenu, setContextMenu] = useState<{
@@ -121,7 +123,7 @@ export const CollectionsView: React.FC<CollectionsViewProps> = ({
           </button>
         </div>
       ) : (
-        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-5">
+        <div className={`grid grid-cols-2 sm:grid-cols-3 ${sidebarCollapsed ? 'md:grid-cols-4' : 'md:grid-cols-3'} lg:grid-cols-5 xl:grid-cols-6 gap-5`}>
           {collections.map((col) => {
             const count = getBookmarkCount(col);
             const isRenaming = renamingId === col.id;

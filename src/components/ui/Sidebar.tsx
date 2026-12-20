@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React from 'react';
 import {
   Bookmark,
   Star,
@@ -19,6 +19,7 @@ import {
 } from 'lucide-react';
 import clsx from 'clsx';
 import { useTheme, ThemeMode } from '../../context/ThemeContext';
+import { useSidebar } from '../../context/SidebarContext';
 
 interface SidebarProps {
   currentTab: string;
@@ -45,7 +46,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
   auditorCount = 0,
 }) => {
   const { theme, setTheme } = useTheme();
-  const [collapsed, setCollapsed] = useState(false);
+  const { collapsed, toggleCollapsed } = useSidebar();
 
   const navSections: Array<{ title: string; items: NavItem[] }> = [
     {
@@ -130,7 +131,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
         <button
           type="button"
-          onClick={() => setCollapsed((prev) => !prev)}
+          onClick={toggleCollapsed}
           title={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
           className="p-2 rounded-xl text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800/70 transition-colors cursor-pointer"
         >

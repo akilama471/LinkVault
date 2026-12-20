@@ -5,6 +5,7 @@ import { DomainContextMenu } from './DomainContextMenu';
 import { DeleteDomainModal } from './DeleteDomainModal';
 import { Globe, Loader2 } from 'lucide-react';
 import { useToast } from '../../context/ToastContext';
+import { useSidebar } from '../../context/SidebarContext';
 
 interface DomainsViewProps {
   domains: Domain[];
@@ -30,6 +31,7 @@ export const DomainsView: React.FC<DomainsViewProps> = ({
   onBulkUpdateBookmarks
 }) => {
   const { success, error } = useToast();
+  const { collapsed: sidebarCollapsed } = useSidebar();
   const [refetchingIds, setRefetchingIds] = useState<Set<number>>(new Set());
   const [renamingId, setRenamingId] = useState<number | null>(null);
   const [contextMenu, setContextMenu] = useState<{
@@ -116,7 +118,7 @@ export const DomainsView: React.FC<DomainsViewProps> = ({
 
   return (
     <>
-      <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-5">
+      <div className={`grid grid-cols-2 sm:grid-cols-3 ${sidebarCollapsed ? 'md:grid-cols-4' : 'md:grid-cols-3'} lg:grid-cols-5 xl:grid-cols-6 gap-5`}>
         {domains.map((domain) => {
           const count = getBookmarkCount(domain.id);
           const isRefetching = refetchingIds.has(domain.id);

@@ -9,6 +9,7 @@ import { BulkHideModeModal } from './BulkHideModeModal';
 import { ViewModeToggle, ViewMode } from '../common/ViewModeToggle';
 import { KeyboardShortcutsModal } from '../common/KeyboardShortcutsModal';
 import { Bookmark } from '../../types/models';
+import { useSidebar } from '../../context/SidebarContext';
 import { Search, Loader2, ChevronLeft, ChevronRight, CheckSquare } from 'lucide-react';
 import { useToast } from '../../context/ToastContext';
 import { useBookmarkOpener } from '../../context/BookmarkOpenerContext';
@@ -86,6 +87,8 @@ export const BookmarkGallery: React.FC<BookmarkGalleryProps> = ({
   const [currentPage, setCurrentPage] = useState(1);
 
   // 3. Selection State
+  const { collapsed: sidebarCollapsed } = useSidebar();
+  const mdCols = sidebarCollapsed ? 'md:grid-cols-4' : 'md:grid-cols-3';
   const [selectedIds, setSelectedIds] = useState<Set<number>>(new Set());
   const [isSelectionMode, setIsSelectionMode] = useState(false);
   const [isModifierDown, setIsModifierDown] = useState(false);
@@ -625,8 +628,8 @@ export const BookmarkGallery: React.FC<BookmarkGalleryProps> = ({
             viewMode === 'list'
               ? 'flex flex-col gap-2.5'
               : viewMode === 'compact'
-              ? 'grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-3'
-              : 'grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6'
+              ? `grid grid-cols-2 sm:grid-cols-3 ${mdCols} lg:grid-cols-5 xl:grid-cols-6 gap-3`
+              : `grid grid-cols-1 ${mdCols} lg:grid-cols-3 xl:grid-cols-4 gap-6`
           }
         >
           {paginatedBookmarks.map((bookmark, idx) => (

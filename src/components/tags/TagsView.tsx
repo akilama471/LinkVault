@@ -6,6 +6,7 @@ import { DeleteTagModal } from './DeleteTagModal';
 import { CreateTagModal } from './CreateTagModal';
 import { Hash, Loader2, Plus } from 'lucide-react';
 import { useToast } from '../../context/ToastContext';
+import { useSidebar } from '../../context/SidebarContext';
 
 interface TagsViewProps {
   tags: Tag[];
@@ -31,6 +32,7 @@ export const TagsView: React.FC<TagsViewProps> = ({
   onDeleteTag,
 }) => {
   const { success, error } = useToast();
+  const { collapsed: sidebarCollapsed } = useSidebar();
   const [localCreateModalOpen, setLocalCreateModalOpen] = useState(false);
   const [renamingId, setRenamingId] = useState<number | null>(null);
   const [contextMenu, setContextMenu] = useState<{
@@ -131,7 +133,7 @@ export const TagsView: React.FC<TagsViewProps> = ({
           </button>
         </div>
       ) : (
-        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-5">
+        <div className={`grid grid-cols-2 sm:grid-cols-3 ${sidebarCollapsed ? 'md:grid-cols-4' : 'md:grid-cols-3'} lg:grid-cols-5 xl:grid-cols-6 gap-5`}>
           {tags.map((tag) => (
             <TagCard
               key={tag.id}

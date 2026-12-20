@@ -15,6 +15,7 @@ import {
 import clsx from 'clsx';
 import { useBookmarkOpener } from '../context/BookmarkOpenerContext';
 import { useToast } from '../context/ToastContext';
+import { useSidebar } from '../context/SidebarContext';
 import { DeleteBookmarkModal } from '../components/bookmarks/DeleteBookmarkModal';
 
 interface RecycleBinPageProps {
@@ -53,6 +54,8 @@ export const RecycleBinPage: React.FC<RecycleBinPageProps> = ({
 }) => {
   const { openBookmark } = useBookmarkOpener();
   const { success, error } = useToast();
+  const { collapsed: sidebarCollapsed } = useSidebar();
+  const mdCols = sidebarCollapsed ? 'md:grid-cols-4' : 'md:grid-cols-3';
 
   const [filterType, setFilterType] = useState<'all' | 'bookmarks' | 'collections'>('all');
   const [bookmarkToDelete, setBookmarkToDelete] = useState<Bookmark | null>(null);
@@ -279,7 +282,7 @@ export const RecycleBinPage: React.FC<RecycleBinPageProps> = ({
                   Collections ({filteredCollections.length})
                 </h3>
               </div>
-              <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-5">
+              <div className={`grid grid-cols-2 sm:grid-cols-3 ${mdCols} lg:grid-cols-5 xl:grid-cols-6 gap-5`}>
                 {filteredCollections.map((col) => {
                   const daysLeft = getDaysRemaining(col.deleted_at);
                   const isRestoring = restoringColIds.has(col.id);
@@ -379,7 +382,7 @@ export const RecycleBinPage: React.FC<RecycleBinPageProps> = ({
                   </h3>
                 </div>
               )}
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
+              <div className={`grid grid-cols-1 ${mdCols} lg:grid-cols-3 xl:grid-cols-4 gap-6`}>
                 {filteredBookmarks.map((bookmark) => {
                   const displayName = bookmark.title || 'Untitled';
                   const daysLeft = getDaysRemaining(bookmark.deleted_at);
