@@ -4,13 +4,14 @@ use std::fs;
 use std::path::PathBuf;
 use std::sync::Mutex;
 use subtle::ConstantTimeEq;
+use zeroize::Zeroizing;
 
 use crate::db::DbManager;
 use crate::error::{AppError, AppResult};
 use crate::services::encryption::{self, VaultMetadata};
 
 struct PasswordState {
-    current_key: Option<[u8; 32]>,
+    current_key: Option<Zeroizing<[u8; 32]>>,
     is_authenticated: bool,
 }
 
@@ -109,7 +110,7 @@ impl PasswordService {
         }
 
         if let Ok(mut guard) = self.state.lock() {
-            guard.current_key = Some(key);
+            guard.current_key = Some(Zeroizing::new(key));
             guard.is_authenticated = true;
         }
         Ok(true)
@@ -122,7 +123,7 @@ impl PasswordService {
             ));
         }
 
-        let key_opt = self.state.lock().ok().and_then(|s| s.current_key);
+        let key_opt = self.state.lock().ok().and_then(|s| s.current_key.clone());
         if db_manager.is_encrypted_at_rest() && !db_manager.is_database_open() {
             if let Some(key) = key_opt {
                 db_manager.unlock_and_open(&key)?;
@@ -165,7 +166,7 @@ impl PasswordService {
                     db_manager.unlock_and_open(&key)?;
                 }
                 if let Ok(mut guard) = self.state.lock() {
-                    guard.current_key = Some(key);
+                    guard.current_key = Some(Zeroizing::new(key));
                     guard.is_authenticated = true;
                 }
                 return Ok(true);

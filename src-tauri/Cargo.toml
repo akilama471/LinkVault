@@ -28,6 +28,7 @@ hmac = "0.12"
 rand = "0.8"
 hex = "0.4"
 subtle = "2.6"
+zeroize = "1"
 chrono = { version = "0.4", features = ["serde"] }
 reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "gzip", "brotli", "deflate", "system-proxy", "socks"] }
 scraper = "0.21"
