@@ -12,13 +12,21 @@ export function getAssetUrl(filename: string): string {
   return `asset://${filename}`;
 }
 
+async function safeInvoke<T>(cmd: string, args?: Record<string, unknown>): Promise<T> {
+  try {
+    return await invoke<T>(cmd, args);
+  } catch (err) {
+    throw err instanceof Error ? err : new Error(typeof err === 'string' ? err : String(err));
+  }
+}
+
 async function okData<T>(cmd: string, args?: Record<string, unknown>): Promise<{ success: true; data: T }> {
-  const data = await invoke<T>(cmd, args);
+  const data = await safeInvoke<T>(cmd, args);
   return { success: true, data };
 }
 
 async function ok(cmd: string, args?: Record<string, unknown>): Promise<{ success: true }> {
-  await invoke(cmd, args);
+  await safeInvoke(cmd, args);
   return { success: true };
 }
 
@@ -188,6 +196,7 @@ export function initTauriBridge(): void {
       onAuditorCompleted: (cb: (summary: unknown) => void) =>
         subscribeEvent('auditor:completed', cb),
       onAuditorUpdated: (cb: () => void) => subscribeEvent('auditor:updated', () => cb()),
+      onAuthUnlocked: (cb: () => void) => subscribeEvent('auth:unlocked', () => cb()),
     },
     auditor: {
       startHealthCheck: (options?: { forceRecheck?: boolean; onlyFlagged?: boolean }) =>

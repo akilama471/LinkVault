@@ -59,6 +59,13 @@ export const BookmarkOpenerProvider: React.FC<{ children: React.ReactNode }> = (
 
   useEffect(() => {
     loadSettingsAndStatuses();
+    // @ts-ignore
+    const unsub = window.electronAPI?.events?.onAuthUnlocked?.(() => {
+      loadSettingsAndStatuses();
+    });
+    return () => {
+      if (unsub) unsub();
+    };
   }, [loadSettingsAndStatuses]);
 
   const setDefaultBrowser = async (browser: BrowserOption): Promise<boolean> => {

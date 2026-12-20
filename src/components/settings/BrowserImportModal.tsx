@@ -15,6 +15,7 @@ interface BrowserImportModalProps {
 const BROWSERS = [
   { id: 'chrome', name: 'Google Chrome' },
   { id: 'edge', name: 'Microsoft Edge' },
+  { id: 'brave', name: 'Brave' },
   { id: 'opera', name: 'Opera' },
   { id: 'firefox', name: 'Mozilla Firefox' },
   { id: 'yandex', name: 'Yandex Browser' }
