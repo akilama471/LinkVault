@@ -208,12 +208,18 @@ pub async fn settings_browse_browser_executable(
     browser: String,
 ) -> AppResult<serde_json::Value> {
     state.password.check_auth(&state.db)?;
-    let picked = app
-        .dialog()
-        .file()
-        .set_title(&format!("Select {browser} Executable"))
-        .add_filter("Executable", &["exe"])
-        .blocking_pick_file();
+    let app_clone = app.clone();
+    let browser_title = format!("Select {browser} Executable");
+    let picked = tokio::task::spawn_blocking(move || {
+        app_clone
+            .dialog()
+            .file()
+            .set_title(&browser_title)
+            .add_filter("Executable", &["exe"])
+            .blocking_pick_file()
+    })
+    .await
+    .map_err(|e| AppError::Message(e.to_string()))?;
 
     match picked {
         Some(path) => {

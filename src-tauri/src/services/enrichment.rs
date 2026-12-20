@@ -1,3 +1,4 @@
+use futures::stream::{self, StreamExt};
 use serde::{Deserialize, Serialize};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
@@ -123,116 +124,134 @@ impl EnrichmentService {
                     })
                     .unwrap_or(false);
 
-                for (bm_id, url, cur_title, cur_desc) in pending {
+                let mut tasks = stream::iter(pending.into_iter())
+                    .map(|(bm_id, url, cur_title, cur_desc)| {
+                        let svc = Arc::clone(&svc);
+                        let app = app.clone();
+                        let db = Arc::clone(&db);
+                        let password = Arc::clone(&password);
+                        let assets = Arc::clone(&assets);
+                        let metadata = Arc::clone(&metadata);
+                        async move {
+                            if svc.should_stop.load(Ordering::SeqCst) || !password.is_auth(&db) {
+                                return;
+                            }
+
+                            svc.push_log(&app, bm_id, &url, "processing", "Fetching metadata...");
+                            let meta = metadata.extract_metadata(&url, spa_enabled).await;
+
+                            if svc.should_stop.load(Ordering::SeqCst) || !password.is_auth(&db) {
+                                return;
+                            }
+
+                            let mut preview_path: Option<String> = None;
+                            let mut thumb_path: Option<String> = None;
+
+                            if let Some(ref img_url) = meta.preview_image_url {
+                                if let Some(prev) =
+                                    assets.download_image(img_url, "prev", Some(&url)).await
+                                {
+                                    thumb_path = assets.generate_thumbnail(&prev);
+                                    preview_path = Some(prev);
+                                }
+                            } else if let Some(ref shot_bytes) = meta.screenshot_bytes {
+                                if let Some(prev) = assets.save_buffer_as_webp(shot_bytes, "prev")
+                                {
+                                    thumb_path = assets.generate_thumbnail(&prev);
+                                    preview_path = Some(prev);
+                                }
+                            }
+
+                            let domain_id: Option<i64> = db
+                                .with_db(|conn| {
+                                    let existing: Option<(i64, Option<String>)> = conn
+                                        .query_row(
+                                            "SELECT id, favicon_path FROM domains WHERE domain = ?1",
+                                            [&meta.domain],
+                                            |r| Ok((r.get(0)?, r.get(1)?)),
+                                        )
+                                        .ok();
+                                    if let Some((did, _)) = existing {
+                                        Ok(Some(did))
+                                    } else {
+                                        conn.execute(
+                                            "INSERT INTO domains (domain) VALUES (?1)",
+                                            [&meta.domain],
+                                        )?;
+                                        Ok(Some(conn.last_insert_rowid()))
+                                    }
+                                })
+                                .ok()
+                                .flatten();
+
+                            if let Some(did) = domain_id {
+                                let needs_fav = db
+                                    .with_db(|conn| {
+                                        let fav: Option<String> = conn
+                                            .query_row(
+                                                "SELECT favicon_path FROM domains WHERE id = ?1",
+                                                [did],
+                                                |r| r.get(0),
+                                            )
+                                            .ok()
+                                            .flatten();
+                                        Ok(fav.is_none())
+                                    })
+                                    .unwrap_or(false);
+                                if needs_fav {
+                                    if let Some(ref fav_url) = meta.favicon_url {
+                                        if let Some(fav_file) =
+                                            assets.download_image(fav_url, "fav", Some(&url)).await
+                                        {
+                                            let _ = db.with_db(|conn| {
+                                                conn.execute(
+                                                    "UPDATE domains SET favicon_path = ?1, updated_at = CURRENT_TIMESTAMP WHERE id = ?2",
+                                                    rusqlite::params![fav_file, did],
+                                                )?;
+                                                Ok(())
+                                            });
+                                            let _ = app.emit("domains:updated", ());
+                                        }
+                                    }
+                                }
+                            }
+
+                            let final_title = if !meta.title.is_empty() {
+                                Some(meta.title.clone())
+                            } else {
+                                cur_title
+                            };
+                            let final_desc = meta.description.clone().or(cur_desc);
+
+                            let _ = db.with_db(|conn| {
+                                conn.execute(
+                                    "UPDATE bookmarks SET title = ?1, description = ?2, domain_id = COALESCE(?3, domain_id), preview_path = ?4, thumbnail_path = ?5, updated_at = CURRENT_TIMESTAMP WHERE id = ?6",
+                                    rusqlite::params![
+                                        final_title,
+                                        final_desc,
+                                        domain_id,
+                                        preview_path,
+                                        thumb_path,
+                                        bm_id
+                                    ],
+                                )?;
+                                Ok(())
+                            });
+
+                            svc.push_log(&app, bm_id, &url, "success", "Metadata enriched");
+                            let _ = app.emit("bookmarks:updated", ());
+                        }
+                    })
+                    .buffer_unordered(4);
+
+                while tasks.next().await.is_some() {
                     if svc.should_stop.load(Ordering::SeqCst) || !password.is_auth(&db) {
                         break;
                     }
-
-                    svc.push_log(&app, bm_id, &url, "processing", "Fetching metadata...");
-                    let meta = metadata.extract_metadata(&url, spa_enabled).await;
-
-                    let mut preview_path: Option<String> = None;
-                    let mut thumb_path: Option<String> = None;
-
-                    if let Some(ref img_url) = meta.preview_image_url {
-                        if let Some(prev) = assets.download_image(img_url, "prev", Some(&url)).await {
-                            thumb_path = assets.generate_thumbnail(&prev);
-                            preview_path = Some(prev);
-                        }
-                    } else if let Some(ref shot_bytes) = meta.screenshot_bytes {
-                        if let Some(prev) = assets.save_buffer_as_webp(shot_bytes, "prev") {
-                            thumb_path = assets.generate_thumbnail(&prev);
-                            preview_path = Some(prev);
-                        }
-                    }
-
-                    // Ensure domain favicon if missing
-                    let domain_id: Option<i64> = db
-                        .with_db(|conn| {
-                            let existing: Option<(i64, Option<String>)> = conn
-                                .query_row(
-                                    "SELECT id, favicon_path FROM domains WHERE domain = ?1",
-                                    [&meta.domain],
-                                    |r| Ok((r.get(0)?, r.get(1)?)),
-                                )
-                                .ok();
-                            if let Some((did, fav)) = existing {
-                                Ok(Some((did, fav.is_none())))
-                            } else {
-                                conn.execute(
-                                    "INSERT INTO domains (domain) VALUES (?1)",
-                                    [&meta.domain],
-                                )?;
-                                Ok(Some((conn.last_insert_rowid(), true)))
-                            }
-                        })
-                        .ok()
-                        .flatten()
-                        .map(|(did, needs_fav)| {
-                            if needs_fav {
-                                // Best effort async favicon fetch handled below
-                            }
-                            did
-                        });
-
-                    if let Some(did) = domain_id {
-                        let needs_fav = db
-                            .with_db(|conn| {
-                                let fav: Option<String> = conn
-                                    .query_row(
-                                        "SELECT favicon_path FROM domains WHERE id = ?1",
-                                        [did],
-                                        |r| r.get(0),
-                                    )
-                                    .ok()
-                                    .flatten();
-                                Ok(fav.is_none())
-                            })
-                            .unwrap_or(false);
-                        if needs_fav {
-                            if let Some(ref fav_url) = meta.favicon_url {
-                                if let Some(fav_file) = assets.download_image(fav_url, "fav", Some(&url)).await {
-                                    let _ = db.with_db(|conn| {
-                                        conn.execute(
-                                            "UPDATE domains SET favicon_path = ?1, updated_at = CURRENT_TIMESTAMP WHERE id = ?2",
-                                            rusqlite::params![fav_file, did],
-                                        )?;
-                                        Ok(())
-                                    });
-                                    let _ = app.emit("domains:updated", ());
-                                }
-                            }
-                        }
-                    }
-
-                    let final_title = if !meta.title.is_empty() {
-                        Some(meta.title.clone())
-                    } else {
-                        cur_title
-                    };
-                    let final_desc = meta.description.clone().or(cur_desc);
-
-                    let _ = db.with_db(|conn| {
-                        conn.execute(
-                            "UPDATE bookmarks SET title = ?1, description = ?2, domain_id = COALESCE(?3, domain_id), preview_path = ?4, thumbnail_path = ?5, updated_at = CURRENT_TIMESTAMP WHERE id = ?6",
-                            rusqlite::params![
-                                final_title,
-                                final_desc,
-                                domain_id,
-                                preview_path,
-                                thumb_path,
-                                bm_id
-                            ],
-                        )?;
-                        Ok(())
-                    });
-
-                    svc.push_log(&app, bm_id, &url, "success", "Metadata enriched");
-                    let _ = app.emit("bookmarks:updated", ());
-                    tokio::time::sleep(std::time::Duration::from_millis(600)).await;
                 }
 
-                if !svc.has_pending.load(Ordering::SeqCst) || svc.should_stop.load(Ordering::SeqCst) {
+                if !svc.has_pending.load(Ordering::SeqCst) || svc.should_stop.load(Ordering::SeqCst)
+                {
                     break;
                 }
             }

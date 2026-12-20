@@ -64,7 +64,7 @@ export function initTauriBridge(): void {
     ping: () => invoke<string>('ping'),
     bookmarks: {
       add: (url: string) => okData('bookmarks_add', { url }),
-      getAll: () => okData('bookmarks_get_all'),
+      getAll: (limit?: number, offset?: number) => okData('bookmarks_get_all', { limit, offset }),
       getDeleted: () => okData('bookmarks_get_deleted'),
       search: (query: string) => okData('bookmarks_search', { query }),
       update: (id: number, data: unknown) => okData('bookmarks_update', { id, data }),

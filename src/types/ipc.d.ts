@@ -47,7 +47,7 @@ export interface ElectronAPI {
   ping: () => Promise<string>;
   bookmarks: {
     add: (url: string) => Promise<IpcResponse<Bookmark>>;
-    getAll: () => Promise<IpcResponse<Bookmark[]>>;
+    getAll: (limit?: number, offset?: number) => Promise<IpcResponse<Bookmark[]>>;
     getDeleted: () => Promise<IpcResponse<Bookmark[]>>;
     search: (query: string) => Promise<IpcResponse<Bookmark[]>>;
     update: (id: number, data: Partial<Bookmark>) => Promise<IpcResponse<Bookmark>>;

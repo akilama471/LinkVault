@@ -181,13 +181,22 @@ pub async fn exchange_export(
         _ => ("LinkVault_Bookmarks.html", "Netscape HTML Bookmarks", &["html", "htm"]),
     };
 
-    let picked = app
-        .dialog()
-        .file()
-        .set_title("Export Bookmarks")
-        .set_file_name(default_name)
-        .add_filter(filter_name, exts)
-        .blocking_save_file();
+    let app_clone = app.clone();
+    let default_name_owned = default_name.to_string();
+    let filter_name_owned = filter_name.to_string();
+    let exts_owned: Vec<String> = exts.iter().map(|s| s.to_string()).collect();
+    let picked = tokio::task::spawn_blocking(move || {
+        let ext_refs: Vec<&str> = exts_owned.iter().map(|s| s.as_str()).collect();
+        app_clone
+            .dialog()
+            .file()
+            .set_title("Export Bookmarks")
+            .set_file_name(&default_name_owned)
+            .add_filter(&filter_name_owned, &ext_refs)
+            .blocking_save_file()
+    })
+    .await
+    .map_err(|e| crate::error::AppError::Message(e.to_string()))?;
 
     let Some(file_path) = picked else {
         return Ok(serde_json::json!({ "success": false, "canceled": true }));
@@ -376,12 +385,17 @@ pub async fn exchange_import_html(
 ) -> AppResult<serde_json::Value> {
     state.password.check_auth(&state.db)?;
 
-    let picked = app
-        .dialog()
-        .file()
-        .set_title("Import HTML Bookmarks")
-        .add_filter("HTML Bookmarks", &["html", "htm"])
-        .blocking_pick_file();
+    let app_clone = app.clone();
+    let picked = tokio::task::spawn_blocking(move || {
+        app_clone
+            .dialog()
+            .file()
+            .set_title("Import HTML Bookmarks")
+            .add_filter("HTML Bookmarks", &["html", "htm"])
+            .blocking_pick_file()
+    })
+    .await
+    .map_err(|e| crate::error::AppError::Message(e.to_string()))?;
 
     let Some(file_path) = picked else {
         return Ok(serde_json::json!({ "success": false, "canceled": true }));

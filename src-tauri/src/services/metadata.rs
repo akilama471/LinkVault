@@ -2,6 +2,7 @@ use chromiumoxide::browser::{Browser, BrowserConfig};
 use futures::StreamExt;
 use scraper::{Html, Selector};
 use std::time::Duration;
+use tokio::sync::Mutex;
 use url::Url;
 
 #[derive(Debug, Clone)]
@@ -17,6 +18,7 @@ pub struct WebsiteMetadata {
 
 pub struct MetadataService {
     client: reqwest::Client,
+    spa_browser: Mutex<Option<Browser>>,
 }
 
 impl MetadataService {
@@ -26,7 +28,10 @@ impl MetadataService {
             .redirect(reqwest::redirect::Policy::limited(5))
             .build()
             .unwrap_or_else(|_| reqwest::Client::new());
-        Self { client }
+        Self {
+            client,
+            spa_browser: Mutex::new(None),
+        }
     }
 
     pub async fn extract_metadata(&self, target_url: &str, spa_fallback_enabled: bool) -> WebsiteMetadata {
@@ -173,8 +178,7 @@ impl MetadataService {
         })
     }
 
-    /// Option A: Headless Chrome/Edge SPA fallback via `chromiumoxide`.
-    async fn extract_with_chromium(&self, target_url: &str, default_meta: &WebsiteMetadata) -> Option<WebsiteMetadata> {
+    async fn launch_shared_browser() -> Option<Browser> {
         let mut builder = BrowserConfig::builder()
             .window_size(1280, 800)
             .arg("--headless=new")
@@ -186,17 +190,40 @@ impl MetadataService {
         }
 
         let config = builder.build().ok()?;
-        let (mut browser, mut handler) = Browser::launch(config).await.ok()?;
-        let handle = tokio::spawn(async move {
+        let (browser, mut handler) = Browser::launch(config).await.ok()?;
+        tokio::spawn(async move {
             while let Some(h) = handler.next().await {
                 if h.is_err() {
                     break;
                 }
             }
         });
+        Some(browser)
+    }
+
+    /// Reuses a shared headless Chrome/Edge browser instance across SPA fallback scrapes.
+    async fn extract_with_chromium(&self, target_url: &str, default_meta: &WebsiteMetadata) -> Option<WebsiteMetadata> {
+        let mut guard = self.spa_browser.lock().await;
+        if guard.is_none() {
+            *guard = Self::launch_shared_browser().await;
+        }
+
+        let page_res = match guard.as_ref() {
+            Some(browser) => browser.new_page(target_url).await,
+            None => return None,
+        };
+
+        let page = match page_res {
+            Ok(p) => p,
+            Err(_) => {
+                // Browser may have exited; relaunch once
+                *guard = Self::launch_shared_browser().await;
+                guard.as_ref()?.new_page(target_url).await.ok()?
+            }
+        };
+        drop(guard);
 
         let result = tokio::time::timeout(Duration::from_secs(14), async {
-            let page = browser.new_page(target_url).await.ok()?;
             tokio::time::sleep(Duration::from_millis(1500)).await;
 
             let js = r#"(() => {
@@ -259,8 +286,7 @@ impl MetadataService {
         .ok()
         .flatten();
 
-        let _ = browser.close().await;
-        handle.abort();
+        let _ = page.close().await;
         result
     }
 

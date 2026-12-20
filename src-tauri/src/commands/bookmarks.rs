@@ -1,7 +1,10 @@
 use rusqlite::{params, Row};
+use std::sync::atomic::{AtomicI64, Ordering};
 use std::sync::Arc;
 use tauri::{AppHandle, Emitter, State};
 use url::Url;
+
+static LAST_PURGE_EPOCH: AtomicI64 = AtomicI64::new(0);
 
 use crate::error::{AppError, AppResult};
 use crate::models::Bookmark;
@@ -38,6 +41,18 @@ fn find_bookmark_by_id(conn: &rusqlite::Connection, id: i64) -> AppResult<Bookma
 }
 
 fn purge_expired(state: &AppState) {
+    let now = chrono::Utc::now().timestamp();
+    let last = LAST_PURGE_EPOCH.load(Ordering::Relaxed);
+    if now - last < 300 {
+        return;
+    }
+    if LAST_PURGE_EPOCH
+        .compare_exchange(last, now, Ordering::SeqCst, Ordering::Relaxed)
+        .is_err()
+    {
+        return;
+    }
+
     let _ = state.db.with_db(|conn| {
         let mut stmt = conn.prepare(
             "SELECT id, thumbnail_path, preview_path FROM bookmarks WHERE deleted_at IS NOT NULL AND deleted_at <= datetime('now', '-30 days')",
@@ -137,17 +152,32 @@ pub async fn bookmarks_add(
 }
 
 #[tauri::command]
-pub fn bookmarks_get_all(state: State<'_, AppState>) -> AppResult<Vec<Bookmark>> {
+pub fn bookmarks_get_all(
+    state: State<'_, AppState>,
+    limit: Option<i64>,
+    offset: Option<i64>,
+) -> AppResult<Vec<Bookmark>> {
     state.password.check_auth(&state.db)?;
     purge_expired(&state);
     state.db.with_db(|conn| {
-        let mut stmt = conn.prepare(
-            "SELECT * FROM bookmarks WHERE deleted_at IS NULL ORDER BY created_at DESC, id DESC",
-        )?;
-        let rows = stmt.query_map([], row_to_bookmark)?;
         let mut out = Vec::new();
-        for r in rows {
-            out.push(r?);
+        if let Some(lim) = limit {
+            let off = offset.unwrap_or(0).max(0);
+            let mut stmt = conn.prepare(
+                "SELECT * FROM bookmarks WHERE deleted_at IS NULL ORDER BY created_at DESC, id DESC LIMIT ?1 OFFSET ?2",
+            )?;
+            let rows = stmt.query_map(params![lim.max(1), off], row_to_bookmark)?;
+            for r in rows {
+                out.push(r?);
+            }
+        } else {
+            let mut stmt = conn.prepare(
+                "SELECT * FROM bookmarks WHERE deleted_at IS NULL ORDER BY created_at DESC, id DESC",
+            )?;
+            let rows = stmt.query_map([], row_to_bookmark)?;
+            for r in rows {
+                out.push(r?);
+            }
         }
         Ok(out)
     })
@@ -175,7 +205,7 @@ pub fn bookmarks_search(state: State<'_, AppState>, query: String) -> AppResult<
     state.password.check_auth(&state.db)?;
     let fts_query = sanitize_fts_query(&query);
     if fts_query.is_empty() {
-        return bookmarks_get_all(state);
+        return bookmarks_get_all(state, None, None);
     }
 
     state.db.with_db(|conn| {
