@@ -71,6 +71,7 @@ export const TagsPage: React.FC<TagsPageProps> = ({
         </div>
         <TagsView 
           tags={tags} 
+          bookmarks={bookmarks}
           loading={loading}
           isCreateModalOpen={isCreateModalOpen}
           onOpenCreateModal={() => setIsCreateModalOpen(true)}
@@ -79,6 +80,8 @@ export const TagsPage: React.FC<TagsPageProps> = ({
           onCreateTag={createTag}
           onRenameTag={renameTag}
           onDeleteTag={deleteTag}
+          onGetTagBookmarkIds={getBookmarkIds}
+          onBulkUpdateBookmarks={onBulkUpdateBookmarks}
         />
       </>
     );
