@@ -5,6 +5,7 @@ import { DomainContextMenu } from './DomainContextMenu';
 import { DeleteDomainModal } from './DeleteDomainModal';
 import { Globe, Loader2 } from 'lucide-react';
 import { useToast } from '../../context/ToastContext';
+import { useSidebar } from '../../context/SidebarContext';
 
 interface DomainsViewProps {
   domains: Domain[];
@@ -15,6 +16,7 @@ interface DomainsViewProps {
   onRefetchDomain: (id: number) => Promise<{ success: boolean; data?: Domain; error?: string }>;
   onRenameDomain: (id: number, newName: string) => Promise<{ success: boolean; data?: Domain; error?: string }>;
   onDeleteDomain: (id: number, deleteBookmarks: boolean) => Promise<{ success: boolean; error?: string }>;
+  onBulkUpdateBookmarks?: (ids: number[], data: Partial<Bookmark>) => Promise<{ success: boolean; count?: number; error?: string }>;
 }
 
 export const DomainsView: React.FC<DomainsViewProps> = ({
@@ -25,9 +27,11 @@ export const DomainsView: React.FC<DomainsViewProps> = ({
   onSelectDomain,
   onRefetchDomain,
   onRenameDomain,
-  onDeleteDomain
+  onDeleteDomain,
+  onBulkUpdateBookmarks
 }) => {
   const { success, error } = useToast();
+  const { collapsed: sidebarCollapsed } = useSidebar();
   const [refetchingIds, setRefetchingIds] = useState<Set<number>>(new Set());
   const [renamingId, setRenamingId] = useState<number | null>(null);
   const [contextMenu, setContextMenu] = useState<{
@@ -114,7 +118,7 @@ export const DomainsView: React.FC<DomainsViewProps> = ({
 
   return (
     <>
-      <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-5">
+      <div className={`grid grid-cols-2 sm:grid-cols-3 ${sidebarCollapsed ? 'md:grid-cols-4' : 'md:grid-cols-3'} lg:grid-cols-5 xl:grid-cols-6 gap-5`}>
         {domains.map((domain) => {
           const count = getBookmarkCount(domain.id);
           const isRefetching = refetchingIds.has(domain.id);
@@ -162,9 +166,30 @@ export const DomainsView: React.FC<DomainsViewProps> = ({
           domain={contextMenu.domain}
           bookmarkCount={getBookmarkCount(contextMenu.domain.id)}
           isRefetching={refetchingIds.has(contextMenu.domain.id)}
+          activeHideMode={(() => {
+            const list = bookmarks.filter(b => b.domain_id === contextMenu.domain.id);
+            if (list.length === 0) return 0;
+            if (list.every(b => (b.hide_mode ?? 0) === 1)) return 1;
+            if (list.every(b => (b.hide_mode ?? 0) === 2)) return 2;
+            return 0;
+          })()}
           onClose={() => setContextMenu(null)}
           onRefetch={() => handleRefetch(contextMenu.domain)}
           onRename={() => setRenamingId(contextMenu.domain.id)}
+          onUpdateHideMode={onBulkUpdateBookmarks ? async (mode) => {
+            const ids = bookmarks.filter(b => b.domain_id === contextMenu.domain.id).map(b => b.id);
+            if (ids.length === 0) {
+              error('No Links', 'This website has no bookmarks to update.');
+              return;
+            }
+            const res = await onBulkUpdateBookmarks(ids, { hide_mode: mode });
+            if (res.success) {
+              const label = mode === 0 ? 'Visible everywhere' : mode === 1 ? 'Hidden from All Bookmarks' : 'Hidden everywhere';
+              success('Visibility Updated', `Updated ${ids.length} link(s) in ${contextMenu.domain.display_name || contextMenu.domain.domain} to "${label}".`);
+            } else {
+              error('Update Failed', res.error || 'Failed to update bookmark visibility.');
+            }
+          } : undefined}
           onOpenDeleteModal={() => {
             setDeleteModal({
               domain: contextMenu.domain,

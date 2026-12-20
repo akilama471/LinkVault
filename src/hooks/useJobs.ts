@@ -15,7 +15,6 @@ export function useJobs() {
 
   const fetchLogs = useCallback(async () => {
     try {
-      // @ts-ignore
       const data = await window.electronAPI.jobs.getEnrichmentLogs();
       setLogs(data);
     } catch (err) {
@@ -27,8 +26,6 @@ export function useJobs() {
 
   useEffect(() => {
     fetchLogs();
-    
-    // @ts-ignore
     const unsubscribe = window.electronAPI.events?.onJobsUpdated(() => {
       fetchLogs();
     });

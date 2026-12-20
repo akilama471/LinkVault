@@ -1,6 +1,7 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { Search, Plus, Loader2, ClipboardPaste, Keyboard } from 'lucide-react';
+import { Search, Plus, Loader2, ClipboardPaste, Keyboard, Sun, Moon } from 'lucide-react';
 import { KeyboardShortcutsModal } from '../common/KeyboardShortcutsModal';
+import { useTheme } from '../../context/ThemeContext';
 
 interface TopHeaderProps {
   searchQuery: string;
@@ -14,10 +15,8 @@ interface TopHeaderProps {
 const getClipboardText = async (): Promise<string> => {
   try {
     // 1. Electron native clipboard if available
-    // @ts-ignore
     if (window.electronAPI?.clipboard?.readText) {
-      // @ts-ignore
-      const text = window.electronAPI.clipboard.readText();
+      const text = await window.electronAPI.clipboard.readText();
       if (text && typeof text === 'string') return text.trim();
     }
   } catch (err) {
@@ -78,6 +77,7 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
 }) => {
   const [feedback, setFeedback] = useState<string | null>(null);
   const [showShortcuts, setShowShortcuts] = useState(false);
+  const { resolvedTheme, toggleTheme } = useTheme();
 
   const searchInputRef = useRef<HTMLInputElement>(null);
   const urlInputRef = useRef<HTMLInputElement>(null);
@@ -157,25 +157,25 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
 
   return (
     <>
-      <header className="bg-white border-b border-gray-200 px-8 py-4 flex items-center justify-between shrink-0">
-        <div className="relative w-96">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 w-5 h-5" />
+      <header className="bg-white/85 dark:bg-slate-900/80 backdrop-blur-md border-b border-slate-200/80 dark:border-slate-800/80 px-4 sm:px-6 lg:px-8 py-3.5 flex flex-wrap lg:flex-nowrap items-center justify-between gap-3 shrink-0 transition-colors duration-200">
+        <div className="relative flex-1 min-w-[180px] max-w-md">
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 dark:text-slate-500 w-4 h-4" />
           <input 
             ref={searchInputRef}
             type="text" 
             placeholder="Search bookmarks..." 
             value={searchQuery}
             onChange={(e) => onSearchChange(e.target.value)}
-            className="w-full pl-10 pr-16 py-2 bg-gray-100 border-transparent rounded-lg focus:bg-white focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none transition-all text-sm"
+            className="w-full pl-10 pr-4 md:pr-16 py-2 bg-slate-100 dark:bg-slate-800/90 border border-transparent dark:border-slate-700/60 rounded-xl focus:bg-white dark:focus:bg-slate-900 focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none transition-all text-sm text-slate-900 dark:text-slate-100"
           />
-          <kbd className="absolute right-3 top-1/2 -translate-y-1/2 text-[10px] font-semibold text-gray-400 bg-gray-200/70 border border-gray-300 px-1.5 py-0.5 rounded shadow-2xs pointer-events-none select-none">
+          <kbd className="hidden md:inline-flex absolute right-3 top-1/2 -translate-y-1/2 text-[10px] font-semibold text-slate-400 dark:text-slate-400 bg-white/80 dark:bg-slate-700/70 border border-slate-300/80 dark:border-slate-600 px-1.5 py-0.5 rounded shadow-2xs pointer-events-none select-none">
             Ctrl K
           </kbd>
         </div>
         
-        <div className="flex items-center gap-3">
-          <form onSubmit={handleSubmit} className="flex items-center gap-2">
-            <div className="relative">
+        <div className="flex items-center gap-2 sm:gap-3 flex-1 lg:flex-initial justify-end min-w-0">
+          <form onSubmit={handleSubmit} className="flex items-center gap-2 flex-1 sm:flex-initial min-w-0">
+            <div className="relative flex-1 sm:w-52 md:w-60 lg:w-64 min-w-[140px]">
               <input 
                 ref={urlInputRef}
                 type="text" 
@@ -185,14 +185,14 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
                   if (feedback) setFeedback(null);
                   onUrlChange(e.target.value);
                 }}
-                className={`w-64 pl-4 pr-16 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500 outline-none text-sm transition-all ${
+                className={`w-full pl-3.5 pr-3.5 md:pr-16 py-2 border rounded-xl focus:ring-2 focus:ring-blue-500 outline-none text-sm transition-all ${
                   feedback 
-                    ? 'border-amber-400 bg-amber-50 placeholder-amber-600 text-amber-900' 
-                    : 'border-gray-300'
+                    ? 'border-amber-400 bg-amber-50 dark:bg-amber-500/15 placeholder-amber-600 dark:placeholder-amber-400 text-amber-900 dark:text-amber-200' 
+                    : 'border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100'
                 }`}
               />
               {!feedback && !newUrl && (
-                <kbd className="absolute right-3 top-1/2 -translate-y-1/2 text-[10px] font-semibold text-gray-400 bg-gray-100 border border-gray-300 px-1.5 py-0.5 rounded shadow-2xs pointer-events-none select-none">
+                <kbd className="hidden md:inline-flex absolute right-3 top-1/2 -translate-y-1/2 text-[10px] font-semibold text-slate-400 bg-slate-100 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 px-1.5 py-0.5 rounded shadow-2xs pointer-events-none select-none">
                   Ctrl N
                 </kbd>
               )}
@@ -201,7 +201,7 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
               type="submit" 
               disabled={isAdding}
               title={newUrl.trim() ? "Add URL" : "Paste from clipboard and add bookmark"}
-              className="flex items-center gap-2 bg-blue-600 text-white px-4 py-2 rounded-lg font-medium hover:bg-blue-700 disabled:opacity-70 transition-colors text-sm shadow-sm active:scale-95 cursor-pointer"
+              className="flex items-center gap-2 bg-blue-600 text-white px-3 sm:px-4 py-2 rounded-xl font-medium hover:bg-blue-700 disabled:opacity-70 transition-colors text-sm shadow-sm active:scale-95 cursor-pointer shrink-0"
             >
               {isAdding ? (
                 <Loader2 className="w-5 h-5 animate-spin" />
@@ -210,16 +210,27 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
               ) : (
                 <Plus className="w-5 h-5" />
               )}
-              Add URL
+              <span className="hidden lg:inline">Add URL</span>
             </button>
           </form>
 
-          {/* Quick shortcuts modal trigger */}
+          {/* Quick theme toggle (lg+ only) */}
+          <button
+            type="button"
+            onClick={toggleTheme}
+            title={resolvedTheme === 'dark' ? 'Switch to Light theme' : 'Switch to Dark theme'}
+            className="hidden lg:inline-flex p-2 text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-xl transition-colors cursor-pointer"
+            aria-label="Toggle theme"
+          >
+            {resolvedTheme === 'dark' ? <Sun className="w-5 h-5 text-amber-400" /> : <Moon className="w-5 h-5" />}
+          </button>
+
+          {/* Quick shortcuts modal trigger (lg+ only) */}
           <button
             type="button"
             onClick={() => setShowShortcuts(true)}
             title="Keyboard shortcuts (?)"
-            className="p-2 text-gray-400 hover:text-gray-700 hover:bg-gray-100 rounded-lg transition-colors cursor-pointer"
+            className="hidden lg:inline-flex p-2 text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-xl transition-colors cursor-pointer"
             aria-label="Keyboard shortcuts"
           >
             <Keyboard className="w-5 h-5" />

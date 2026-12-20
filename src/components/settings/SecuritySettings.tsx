@@ -25,7 +25,6 @@ export const SecuritySettings: React.FC<SecuritySettingsProps> = ({
     }
 
     if (hasPassword) {
-      // @ts-ignore
       const verifyRes = await window.electronAPI.auth.verifyPassword(currentPassword);
       if (!verifyRes.success) {
         setStatus('invalid_current');
@@ -49,8 +48,6 @@ export const SecuritySettings: React.FC<SecuritySettingsProps> = ({
       setStatus('missing_current_for_remove');
       return;
     }
-
-    // @ts-ignore
     const verifyRes = await window.electronAPI.auth.verifyPassword(currentPassword);
     if (!verifyRes.success) {
       setStatus('invalid_current');

@@ -68,11 +68,25 @@ pub fn run() {
                     .unwrap_or_default();
             }
 
+            let allowed_origin = request
+                .headers()
+                .get("origin")
+                .and_then(|v| v.to_str().ok())
+                .filter(|o| {
+                    matches!(
+                        *o,
+                        "http://tauri.localhost"
+                            | "https://tauri.localhost"
+                            | "http://localhost:5173"
+                    )
+                })
+                .unwrap_or("http://tauri.localhost");
+
             match fs::read(&asset_path) {
                 Ok(bytes) => Response::builder()
                     .status(StatusCode::OK)
                     .header(CONTENT_TYPE, "image/webp")
-                    .header(ACCESS_CONTROL_ALLOW_ORIGIN, "*")
+                    .header(ACCESS_CONTROL_ALLOW_ORIGIN, allowed_origin)
                     .body(bytes)
                     .unwrap_or_default(),
                 Err(_) => Response::builder()

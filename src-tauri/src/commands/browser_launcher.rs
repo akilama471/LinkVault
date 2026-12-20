@@ -4,6 +4,7 @@ use std::path::PathBuf;
 use std::process::Command;
 use tauri::{AppHandle, State};
 use tauri_plugin_dialog::DialogExt;
+use url::Url;
 
 use crate::error::{AppError, AppResult};
 use crate::state::AppState;
@@ -232,6 +233,18 @@ pub async fn settings_browse_browser_executable(
     }
 }
 
+fn validate_http_url(raw: &str) -> AppResult<String> {
+    let trimmed = raw.trim();
+    let parsed = Url::parse(trimmed)
+        .map_err(|_| AppError::Message("Invalid URL format".into()))?;
+    match parsed.scheme() {
+        "http" | "https" => Ok(parsed.to_string()),
+        other => Err(AppError::Message(format!(
+            "Unsupported URL scheme '{other}': only http:// and https:// are allowed"
+        ))),
+    }
+}
+
 #[tauri::command]
 pub fn browser_open_url(
     state: State<'_, AppState>,
@@ -239,17 +252,18 @@ pub fn browser_open_url(
     browser_name: Option<String>,
 ) -> AppResult<serde_json::Value> {
     state.password.check_auth(&state.db)?;
+    let safe_url = validate_http_url(&url)?;
     let target_browser = browser_name.unwrap_or_else(|| "Default Browser".to_string());
 
     if target_browser == "Default Browser" || target_browser == "Always Ask" {
         #[cfg(target_os = "windows")]
         Command::new("cmd")
-            .args(["/C", "start", "", &url])
+            .args(["/C", "start", "", &safe_url])
             .spawn()
             .map_err(|e| AppError::Message(format!("Failed to open URL: {e}")))?;
         #[cfg(not(target_os = "windows"))]
         Command::new("xdg-open")
-            .arg(&url)
+            .arg(&safe_url)
             .spawn()
             .map_err(|e| AppError::Message(format!("Failed to open URL: {e}")))?;
         return Ok(serde_json::json!({ "success": true }));
@@ -259,7 +273,7 @@ pub fn browser_open_url(
     match exe_opt {
         Some(exe) => {
             Command::new(&exe)
-                .arg(&url)
+                .arg(&safe_url)
                 .spawn()
                 .map_err(|e| AppError::Message(format!("Failed to launch {target_browser}: {e}")))?;
             Ok(serde_json::json!({ "success": true }))
@@ -269,5 +283,19 @@ pub fn browser_open_url(
             "notFound": true,
             "browser": target_browser
         })),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::validate_http_url;
+
+    #[test]
+    fn validates_http_and_https_only() {
+        assert!(validate_http_url("https://example.com/a?b=1").is_ok());
+        assert!(validate_http_url("http://localhost:5173").is_ok());
+        assert!(validate_http_url("file:///C:/Windows/System32/calc.exe").is_err());
+        assert!(validate_http_url("javascript:alert(1)").is_err());
+        assert!(validate_http_url("cmd.exe /c calc").is_err());
     }
 }

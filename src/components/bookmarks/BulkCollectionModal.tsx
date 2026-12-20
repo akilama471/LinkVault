@@ -21,7 +21,6 @@ export const BulkCollectionModal: React.FC<BulkCollectionModalProps> = ({
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
-    // @ts-ignore
     window.electronAPI?.collections?.getAll?.().then((res: any) => {
       if (res && res.success) {
         setCollections(res.data);
@@ -35,7 +34,6 @@ export const BulkCollectionModal: React.FC<BulkCollectionModalProps> = ({
     if (!clean) return;
     setIsCreating(true);
     try {
-      // @ts-ignore
       const res = await window.electronAPI?.collections?.create?.(clean);
       if (res && res.success && res.data) {
         setCollections(prev => [...prev, res.data]);

@@ -8,9 +8,7 @@ export const useBookmarkCollections = (bookmarkId: number) => {
   useEffect(() => {
     const fetchCols = async () => {
       try {
-        // @ts-ignore
         const allRes = await window.electronAPI.collections.getAll();
-        // @ts-ignore
         const currentRes = await window.electronAPI.collections.getForBookmark(bookmarkId);
         if (allRes.success) setAvailableCols(allRes.data);
         if (currentRes.success) setBookmarkCols(currentRes.data);
@@ -26,7 +24,6 @@ export const useBookmarkCollections = (bookmarkId: number) => {
     if (!name || bookmarkCols.some(c => c.name.toLowerCase() === name.toLowerCase())) return false;
     
     try {
-      // @ts-ignore
       const res = await window.electronAPI.collections.create(name);
       if (res.success) {
         setBookmarkCols([...bookmarkCols, res.data]);

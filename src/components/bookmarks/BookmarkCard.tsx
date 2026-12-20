@@ -127,7 +127,6 @@ export const BookmarkCard: React.FC<BookmarkCardProps> = ({
       if (onRefetch) {
         result = await onRefetch(bookmark.id);
       } else {
-        // @ts-ignore
         result = await window.electronAPI.bookmarks.refetch(bookmark.id);
       }
 
@@ -145,7 +144,6 @@ export const BookmarkCard: React.FC<BookmarkCardProps> = ({
 
   const handleCheckHealth = async () => {
     try {
-      // @ts-ignore
       const res = await window.electronAPI?.auditor?.checkBookmark?.(bookmark.id);
       if (res && res.success && res.data) {
         const item = res.data;
@@ -244,7 +242,6 @@ export const BookmarkCard: React.FC<BookmarkCardProps> = ({
       if (onUpdate) {
         await onUpdate(bookmark.id, { title: trimmed });
       } else {
-        // @ts-ignore
         await window.electronAPI.bookmarks.update(bookmark.id, { title: trimmed });
       }
       setIsRenaming(false);
@@ -676,7 +673,7 @@ export const BookmarkCard: React.FC<BookmarkCardProps> = ({
                 )}
               </div>
               <span className="block text-[9px] text-gray-400 mt-0.5 select-none">
-                Enter to save • Esc to cancel
+                Enter to save â€¢ Esc to cancel
               </span>
             </div>
           ) : (

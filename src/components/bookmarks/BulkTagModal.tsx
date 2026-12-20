@@ -37,7 +37,6 @@ export const BulkTagModal: React.FC<BulkTagModalProps> = ({
       setLoading(true);
       try {
         // 1. Fetch all library tags
-        // @ts-ignore
         const allRes = await window.electronAPI?.tags?.getAll?.();
         if (isMounted && allRes && allRes.success) {
           setAvailableTags(allRes.data);
@@ -47,7 +46,6 @@ export const BulkTagModal: React.FC<BulkTagModalProps> = ({
         const tagMap = new Map<number, { tag: Tag; count: number }>();
         await Promise.all(
           selectedBookmarks.map(async (b) => {
-            // @ts-ignore
             const bRes = await window.electronAPI?.tags?.getForBookmark?.(b.id);
             if (bRes && bRes.success && Array.isArray(bRes.data)) {
               bRes.data.forEach((t: Tag) => {

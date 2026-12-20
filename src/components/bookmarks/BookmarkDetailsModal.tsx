@@ -5,6 +5,7 @@ import { useBookmarkTags } from '../../hooks/useBookmarkTags';
 import { useBookmarkCollections } from '../../hooks/useBookmarkCollections';
 import { TagSelector } from './TagSelector';
 import { CollectionSelector } from './CollectionSelector';
+import { useShowHiddenBookmarks } from '../../context/PrivacyContext';
 
 interface BookmarkDetailsModalProps {
   bookmark: Bookmark;
@@ -17,6 +18,7 @@ export const BookmarkDetailsModal: React.FC<BookmarkDetailsModalProps> = ({ book
   const [url, setUrl] = useState(bookmark.url);
   const [description, setDescription] = useState(bookmark.description || '');
   const [notes, setNotes] = useState(bookmark.notes || '');
+  const showHiddenBookmarks = useShowHiddenBookmarks();
   const [hideMode, setHideMode] = useState<number>(bookmark.hide_mode ?? 0);
   const [saving, setSaving] = useState(false);
   
@@ -30,9 +32,7 @@ export const BookmarkDetailsModal: React.FC<BookmarkDetailsModalProps> = ({ book
     
     // Save tags and collections
     try {
-      // @ts-ignore
       await window.electronAPI.tags.setForBookmark(bookmark.id, bookmarkTags.map(t => t.name));
-      // @ts-ignore
       await window.electronAPI.collections.setForBookmark(bookmark.id, bookmarkCols.map(c => c.name));
     } catch (err) {
       console.error('Failed to save tags/collections', err);
@@ -104,20 +104,22 @@ export const BookmarkDetailsModal: React.FC<BookmarkDetailsModalProps> = ({ book
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-2">Visibility</label>
               <div className="space-y-2 p-3 bg-gray-50 rounded-lg border border-gray-200">
-                <label className="flex items-start gap-2.5 text-sm text-gray-700 cursor-pointer">
-                  <input
-                    type="radio"
-                    name="hide_mode"
-                    value={0}
-                    checked={hideMode === 0}
-                    onChange={() => setHideMode(0)}
-                    className="mt-0.5 text-blue-600 focus:ring-blue-500 cursor-pointer"
-                  />
-                  <div>
-                    <span className="font-medium text-gray-900">Visible everywhere (Default)</span>
-                    <p className="text-xs text-gray-500">Visible in All Bookmarks, Favorites, Domains, Collections, and Tags.</p>
-                  </div>
-                </label>
+                {(showHiddenBookmarks || (bookmark.hide_mode ?? 0) === 0) && (
+                  <label className="flex items-start gap-2.5 text-sm text-gray-700 cursor-pointer">
+                    <input
+                      type="radio"
+                      name="hide_mode"
+                      value={0}
+                      checked={hideMode === 0}
+                      onChange={() => setHideMode(0)}
+                      className="mt-0.5 text-blue-600 focus:ring-blue-500 cursor-pointer"
+                    />
+                    <div>
+                      <span className="font-medium text-gray-900">Visible everywhere (Default)</span>
+                      <p className="text-xs text-gray-500">Visible in All Bookmarks, Favorites, Domains, Collections, and Tags.</p>
+                    </div>
+                  </label>
+                )}
 
                 <label className="flex items-start gap-2.5 text-sm text-gray-700 cursor-pointer">
                   <input

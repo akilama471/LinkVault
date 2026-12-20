@@ -44,7 +44,6 @@ export const BrowserImportModal: React.FC<BrowserImportModalProps> = ({ onClose,
     setLoading(true);
     setError(null);
     try {
-      // @ts-ignore
       const res = await window.electronAPI.browserImport.getProfiles(browserId);
       if (res.success) {
         setProfiles(res.data);
@@ -67,7 +66,6 @@ export const BrowserImportModal: React.FC<BrowserImportModalProps> = ({ onClose,
     setLoading(true);
     setError(null);
     try {
-      // @ts-ignore
       const res = await window.electronAPI.browserImport.extract(selectedBrowser, selectedProfilePath);
       if (res.success) {
         setBookmarks(res.data);
@@ -90,7 +88,6 @@ export const BrowserImportModal: React.FC<BrowserImportModalProps> = ({ onClose,
     setLoading(true);
     setError(null);
     try {
-      // @ts-ignore
       const res = await window.electronAPI.browserImport.execute(bookmarksToImport);
       if (res.success) {
         if (typeof res.data === 'number') {

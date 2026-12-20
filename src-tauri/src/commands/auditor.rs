@@ -1,3 +1,4 @@
+use futures::stream::{self, StreamExt};
 use rusqlite::params;
 use serde::Deserialize;
 use std::collections::HashMap;
@@ -131,32 +132,53 @@ pub async fn auditor_start_health_check(
             .build()
             .unwrap_or_else(|_| reqwest::Client::new());
 
-        for (bm_id, url) in targets {
+        let mut checks = stream::iter(targets.into_iter())
+            .map(|(bm_id, url)| {
+                let client = client.clone();
+                let auditor = Arc::clone(&auditor);
+                let db = Arc::clone(&db);
+                let password = Arc::clone(&password);
+                let app = app.clone();
+                async move {
+                    if auditor.should_stop.load(Ordering::SeqCst) || !password.is_auth(&db) {
+                        return;
+                    }
+                    if let Ok(mut prog) = auditor.progress.lock() {
+                        prog.current_url = Some(url.clone());
+                        let _ = app.emit("auditor:progress", prog.clone());
+                    }
+
+                    let (http_status, health_status, health_error) =
+                        check_single_url(&client, &url).await;
+
+                    if auditor.should_stop.load(Ordering::SeqCst) || !password.is_auth(&db) {
+                        return;
+                    }
+
+                    let _ = db.with_db(|conn| {
+                        conn.execute(
+                            "UPDATE bookmarks SET http_status = ?1, health_status = ?2, health_error = ?3, last_checked_at = CURRENT_TIMESTAMP WHERE id = ?4",
+                            params![http_status, health_status, health_error, bm_id],
+                        )?;
+                        Ok(())
+                    });
+
+                    if let Ok(mut prog) = auditor.progress.lock() {
+                        prog.checked += 1;
+                        if health_status == "dead" {
+                            prog.dead_count += 1;
+                        } else if health_status != "ok" {
+                            prog.error_count += 1;
+                        }
+                        let _ = app.emit("auditor:progress", prog.clone());
+                    }
+                }
+            })
+            .buffer_unordered(8);
+
+        while checks.next().await.is_some() {
             if auditor.should_stop.load(Ordering::SeqCst) || !password.is_auth(&db) {
                 break;
-            }
-            if let Ok(mut prog) = auditor.progress.lock() {
-                prog.current_url = Some(url.clone());
-                let _ = app.emit("auditor:progress", prog.clone());
-            }
-
-            let (http_status, health_status, health_error) = check_single_url(&client, &url).await;
-            let _ = db.with_db(|conn| {
-                conn.execute(
-                    "UPDATE bookmarks SET http_status = ?1, health_status = ?2, health_error = ?3, last_checked_at = CURRENT_TIMESTAMP WHERE id = ?4",
-                    params![http_status, health_status, health_error, bm_id],
-                )?;
-                Ok(())
-            });
-
-            if let Ok(mut prog) = auditor.progress.lock() {
-                prog.checked += 1;
-                if health_status == "dead" {
-                    prog.dead_count += 1;
-                } else if health_status != "ok" {
-                    prog.error_count += 1;
-                }
-                let _ = app.emit("auditor:progress", prog.clone());
             }
         }
 

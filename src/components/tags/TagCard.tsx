@@ -31,7 +31,6 @@ export const TagCard: React.FC<TagCardProps> = ({
   const inputRef = useRef<HTMLInputElement>(null);
   const isSubmittingRef = useRef(false);
 
-  // Sync editValue when tag.name or isRenaming changes
   useEffect(() => {
     if (isRenaming) {
       isSubmittingRef.current = false;
@@ -39,7 +38,6 @@ export const TagCard: React.FC<TagCardProps> = ({
     }
   }, [isRenaming, tag.name]);
 
-  // Focus and select text when entering rename mode
   useEffect(() => {
     if (isRenaming) {
       const focusAndSelect = () => {
@@ -101,16 +99,16 @@ export const TagCard: React.FC<TagCardProps> = ({
       }}
       onContextMenu={onContextMenu}
       className={clsx(
-        'relative flex flex-col items-center justify-between p-5 bg-white rounded-2xl shadow-xs border transition-all duration-200 group select-none cursor-pointer',
+        'relative flex flex-col items-center justify-between p-4 bg-white/95 dark:bg-slate-900/90 rounded-2xl border transition-all duration-200 group select-none cursor-pointer',
         isRenaming
           ? 'border-emerald-500 ring-2 ring-emerald-500/20 shadow-md cursor-default'
-          : 'border-gray-200/80 hover:shadow-lg hover:border-emerald-300 hover:-translate-y-0.5'
+          : 'border-slate-200/80 dark:border-slate-800 shadow-xs hover:shadow-xl hover:shadow-slate-900/5 dark:hover:shadow-black/40 hover:border-emerald-400/60 dark:hover:border-emerald-500/50 hover:-translate-y-0.5'
       )}
     >
       {/* Top Bar: Bookmark count & Context Menu button */}
       <div className="w-full flex items-center justify-between mb-1">
-        <span className="text-[11px] font-medium text-gray-500 bg-gray-100/80 px-2 py-0.5 rounded-full border border-gray-200/60 transition-colors group-hover:bg-emerald-50 group-hover:text-emerald-700 group-hover:border-emerald-200">
-          {bookmarkCount} {bookmarkCount === 1 ? 'bookmark' : 'bookmarks'}
+        <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400 bg-slate-100/90 dark:bg-slate-800/80 px-2 py-0.5 rounded-full border border-slate-200/60 dark:border-slate-700/60 transition-colors group-hover:bg-emerald-50 dark:group-hover:bg-emerald-500/15 group-hover:text-emerald-700 dark:group-hover:text-emerald-400 group-hover:border-emerald-200/70 dark:group-hover:border-emerald-500/25">
+          {bookmarkCount} {bookmarkCount === 1 ? 'link' : 'links'}
         </span>
 
         <button
@@ -119,7 +117,7 @@ export const TagCard: React.FC<TagCardProps> = ({
             e.stopPropagation();
             onOpenMenu(e);
           }}
-          className="p-1 rounded-lg text-gray-400 hover:text-gray-700 hover:bg-gray-100 transition-opacity opacity-0 group-hover:opacity-100 focus:opacity-100 cursor-pointer"
+          className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-all opacity-0 group-hover:opacity-100 focus:opacity-100 cursor-pointer"
           title="More actions"
         >
           <MoreVertical className="w-4 h-4" />
@@ -127,12 +125,12 @@ export const TagCard: React.FC<TagCardProps> = ({
       </div>
 
       {/* Tag Icon Container */}
-      <div className="relative w-16 h-16 rounded-2xl bg-gradient-to-b from-emerald-50/80 to-teal-100/70 border border-emerald-200/70 flex items-center justify-center my-3 overflow-hidden shadow-inner group-hover:scale-105 transition-transform duration-200">
-        <Hash className="w-8 h-8 text-emerald-600" />
+      <div className="relative w-14 h-14 rounded-2xl bg-gradient-to-b from-emerald-50/90 to-teal-100/70 dark:from-emerald-500/20 dark:to-emerald-950/60 border border-emerald-200/70 dark:border-emerald-500/30 flex items-center justify-center my-3 overflow-hidden shadow-inner group-hover:scale-105 transition-transform duration-200">
+        <Hash className="w-7 h-7 text-emerald-600 dark:text-emerald-400" />
       </div>
 
       {/* Tag Name / Inline Renaming */}
-      <div className="w-full flex flex-col items-center px-1 min-h-[44px] justify-center">
+      <div className="w-full flex flex-col items-center px-1 min-h-[40px] justify-center">
         {isRenaming ? (
           <div
             className="w-full flex flex-col items-center"
@@ -147,16 +145,16 @@ export const TagCard: React.FC<TagCardProps> = ({
                 onKeyDown={handleKeyDown}
                 onBlur={handleBlur}
                 disabled={isSaving}
-                className="w-full text-center font-semibold text-sm text-gray-900 bg-white border border-emerald-500 rounded-lg px-2 py-1 shadow-xs outline-none focus:ring-2 focus:ring-emerald-500/20"
+                className="w-full text-center font-semibold text-sm text-slate-900 dark:text-slate-100 bg-white dark:bg-slate-950 border border-emerald-500 rounded-lg px-2 py-1 shadow-xs outline-none focus:ring-2 focus:ring-emerald-500/20"
                 placeholder="Tag name"
               />
               {isSaving && (
                 <div className="absolute right-2 top-2">
-                  <Loader2 className="w-3.5 h-3.5 animate-spin text-emerald-600" />
+                  <Loader2 className="w-3.5 h-3.5 animate-spin text-emerald-500" />
                 </div>
               )}
             </div>
-            <span className="text-[10px] text-gray-400 mt-1 select-none">
+            <span className="text-[10px] text-slate-400 dark:text-slate-500 mt-1 select-none">
               Enter to save • Esc to cancel
             </span>
           </div>
@@ -166,7 +164,7 @@ export const TagCard: React.FC<TagCardProps> = ({
               e.stopPropagation();
               onStartRename();
             }}
-            className="font-semibold text-gray-800 text-sm truncate max-w-full text-center group-hover:text-emerald-700 transition-colors"
+            className="font-semibold text-slate-800 dark:text-slate-100 text-sm truncate max-w-full text-center group-hover:text-emerald-600 dark:group-hover:text-emerald-400 transition-colors"
             title={`#${tag.name} (Double-click or right-click to rename)`}
           >
             #{tag.name}

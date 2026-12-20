@@ -1,14 +1,16 @@
 import React, { useState } from 'react';
-import { Tag } from '../../types/models';
+import { Bookmark, Tag } from '../../types/models';
 import { TagCard } from './TagCard';
 import { TagContextMenu } from './TagContextMenu';
 import { DeleteTagModal } from './DeleteTagModal';
 import { CreateTagModal } from './CreateTagModal';
 import { Hash, Loader2, Plus } from 'lucide-react';
 import { useToast } from '../../context/ToastContext';
+import { useSidebar } from '../../context/SidebarContext';
 
 interface TagsViewProps {
   tags: Tag[];
+  bookmarks?: Bookmark[];
   loading: boolean;
   isCreateModalOpen?: boolean;
   onOpenCreateModal?: () => void;
@@ -17,10 +19,13 @@ interface TagsViewProps {
   onCreateTag: (name: string) => Promise<{ success: boolean; data?: Tag; error?: string } | any>;
   onRenameTag: (id: number, newName: string) => Promise<{ success: boolean; data?: Tag; error?: string } | any>;
   onDeleteTag: (id: number) => Promise<{ success: boolean; error?: string } | any>;
+  onGetTagBookmarkIds?: (tagId: number) => Promise<number[]>;
+  onBulkUpdateBookmarks?: (ids: number[], data: Partial<Bookmark>) => Promise<{ success: boolean; count?: number; error?: string }>;
 }
 
 export const TagsView: React.FC<TagsViewProps> = ({
   tags,
+  bookmarks = [],
   loading,
   isCreateModalOpen = false,
   onOpenCreateModal,
@@ -29,14 +34,18 @@ export const TagsView: React.FC<TagsViewProps> = ({
   onCreateTag,
   onRenameTag,
   onDeleteTag,
+  onGetTagBookmarkIds,
+  onBulkUpdateBookmarks,
 }) => {
   const { success, error } = useToast();
+  const { collapsed: sidebarCollapsed } = useSidebar();
   const [localCreateModalOpen, setLocalCreateModalOpen] = useState(false);
   const [renamingId, setRenamingId] = useState<number | null>(null);
   const [contextMenu, setContextMenu] = useState<{
     tag: Tag;
     x: number;
     y: number;
+    bookmarkIds: number[];
   } | null>(null);
   const [deleteModal, setDeleteModal] = useState<{
     tag: Tag;
@@ -90,14 +99,23 @@ export const TagsView: React.FC<TagsViewProps> = ({
     }
   };
 
-  const handleContextMenu = (e: React.MouseEvent, tag: Tag) => {
+  const handleContextMenu = async (e: React.MouseEvent, tag: Tag) => {
     e.preventDefault();
     e.stopPropagation();
     window.dispatchEvent(new CustomEvent('close-context-menus'));
+    let bookmarkIds: number[] = [];
+    if (onGetTagBookmarkIds) {
+      try {
+        bookmarkIds = await onGetTagBookmarkIds(tag.id);
+      } catch {
+        bookmarkIds = [];
+      }
+    }
     setContextMenu({
       tag,
       x: e.clientX,
       y: e.clientY,
+      bookmarkIds,
     });
   };
 
@@ -131,7 +149,7 @@ export const TagsView: React.FC<TagsViewProps> = ({
           </button>
         </div>
       ) : (
-        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-5">
+        <div className={`grid grid-cols-2 sm:grid-cols-3 ${sidebarCollapsed ? 'md:grid-cols-4' : 'md:grid-cols-3'} lg:grid-cols-5 xl:grid-cols-6 gap-5`}>
           {tags.map((tag) => (
             <TagCard
               key={tag.id}
@@ -156,11 +174,44 @@ export const TagsView: React.FC<TagsViewProps> = ({
           y={contextMenu.y}
           tag={contextMenu.tag}
           bookmarkCount={getBookmarkCount(contextMenu.tag)}
+          activeHideMode={(() => {
+            const list = bookmarks.filter((b) => contextMenu.bookmarkIds.includes(b.id));
+            if (list.length === 0) return 0;
+            if (list.every((b) => (b.hide_mode ?? 0) === 1)) return 1;
+            if (list.every((b) => (b.hide_mode ?? 0) === 2)) return 2;
+            return 0;
+          })()}
           onClose={() => setContextMenu(null)}
           onRename={() => {
             setRenamingId(contextMenu.tag.id);
             setContextMenu(null);
           }}
+          onUpdateHideMode={
+            onBulkUpdateBookmarks
+              ? async (mode) => {
+                  const ids = contextMenu.bookmarkIds;
+                  if (ids.length === 0) {
+                    error('No Links', 'This tag has no bookmarks to update.');
+                    return;
+                  }
+                  const res = await onBulkUpdateBookmarks(ids, { hide_mode: mode });
+                  if (res.success) {
+                    const label =
+                      mode === 0
+                        ? 'Visible everywhere'
+                        : mode === 1
+                        ? 'Hidden from All Bookmarks'
+                        : 'Hidden everywhere';
+                    success(
+                      'Visibility Updated',
+                      `Updated ${ids.length} link(s) in #${contextMenu.tag.name} to "${label}".`
+                    );
+                  } else {
+                    error('Update Failed', res.error || 'Failed to update bookmark visibility.');
+                  }
+                }
+              : undefined
+          }
           onDelete={() => {
             setDeleteModal({
               tag: contextMenu.tag,

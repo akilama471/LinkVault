@@ -1,5 +1,4 @@
 use rusqlite::{params, Row};
-use serde::Deserialize;
 use std::sync::Arc;
 use tauri::{AppHandle, Emitter, State};
 use url::Url;
@@ -30,20 +29,6 @@ pub fn row_to_bookmark(row: &Row<'_>) -> rusqlite::Result<Bookmark> {
         created_at: row.get("created_at")?,
         updated_at: row.get("updated_at")?,
     })
-}
-
-#[derive(Debug, Deserialize)]
-pub struct UpdateBookmarkPayload {
-    pub title: Option<String>,
-    pub description: Option<String>,
-    pub is_favorite: Option<bool>,
-    pub is_important: Option<bool>,
-    pub notes: Option<String>,
-    pub domain_id: Option<i64>,
-    pub thumbnail_path: Option<String>,
-    pub preview_path: Option<String>,
-    pub deleted_at: Option<String>,
-    pub hide_mode: Option<i64>,
 }
 
 fn find_bookmark_by_id(conn: &rusqlite::Connection, id: i64) -> AppResult<Bookmark> {
@@ -241,6 +226,54 @@ pub fn bookmarks_update(
         let mut vals: Vec<rusqlite::types::Value> = Vec::new();
 
         if let Some(obj) = data.as_object() {
+            if let Some(raw_url) = obj.get("url").and_then(|v| v.as_str()) {
+                let new_url = raw_url.trim();
+                if !new_url.starts_with("http://") && !new_url.starts_with("https://") {
+                    return Err(AppError::Message(
+                        "Invalid URL: Must start with http:// or https://".into(),
+                    ));
+                }
+                let parsed = Url::parse(new_url)
+                    .map_err(|_| AppError::Message("Invalid URL format".into()))?;
+                let domain_name = parsed
+                    .host_str()
+                    .ok_or_else(|| AppError::Message("Invalid URL host".into()))?
+                    .to_string();
+
+                let duplicate_exists: bool = conn
+                    .query_row(
+                        "SELECT COUNT(*) FROM bookmarks WHERE url = ?1 AND id != ?2",
+                        params![new_url, id],
+                        |r| r.get::<_, i64>(0),
+                    )
+                    .map(|c| c > 0)
+                    .unwrap_or(false);
+                if duplicate_exists {
+                    return Err(AppError::Message("Bookmark with this URL already exists".into()));
+                }
+
+                let resolved_domain_id: i64 = match conn
+                    .query_row(
+                        "SELECT id FROM domains WHERE domain = ?1",
+                        [&domain_name],
+                        |r| r.get(0),
+                    )
+                    .ok()
+                {
+                    Some(did) => did,
+                    None => {
+                        conn.execute("INSERT INTO domains (domain) VALUES (?1)", [&domain_name])?;
+                        conn.last_insert_rowid()
+                    }
+                };
+
+                sets.push("url = ?".into());
+                vals.push(new_url.to_string().into());
+                if !obj.contains_key("domain_id") {
+                    sets.push("domain_id = ?".into());
+                    vals.push(resolved_domain_id.into());
+                }
+            }
             if let Some(v) = obj.get("title") {
                 sets.push("title = ?".into());
                 vals.push(v.as_str().map(|s| s.to_string().into()).unwrap_or(rusqlite::types::Value::Null));
@@ -343,10 +376,49 @@ pub async fn bookmarks_refetch(
     };
     let updated_desc = meta.description.or_else(|| bookmark.description.clone());
 
+    let (domain_id, needs_fav): (Option<i64>, bool) = state
+        .db
+        .with_db(|conn| {
+            let existing: Option<(i64, Option<String>)> = conn
+                .query_row(
+                    "SELECT id, favicon_path FROM domains WHERE domain = ?1",
+                    [&meta.domain],
+                    |r| Ok((r.get(0)?, r.get(1)?)),
+                )
+                .ok();
+            if let Some((did, fav)) = existing {
+                Ok((Some(did), fav.is_none()))
+            } else {
+                conn.execute("INSERT INTO domains (domain) VALUES (?1)", [&meta.domain])?;
+                Ok((Some(conn.last_insert_rowid()), true))
+            }
+        })
+        .unwrap_or((bookmark.domain_id, false));
+
+    if needs_fav {
+        if let Some(did) = domain_id {
+            if let Some(ref fav_url) = meta.favicon_url {
+                if let Some(fav_file) = state
+                    .assets
+                    .download_image(fav_url, "fav", Some(&bookmark.url))
+                    .await
+                {
+                    let _ = state.db.with_db(|conn| {
+                        conn.execute(
+                            "UPDATE domains SET favicon_path = ?1, updated_at = CURRENT_TIMESTAMP WHERE id = ?2",
+                            params![fav_file, did],
+                        )?;
+                        Ok(())
+                    });
+                }
+            }
+        }
+    }
+
     let updated = state.db.with_db(|conn| {
         conn.execute(
-            "UPDATE bookmarks SET title = ?1, description = ?2, preview_path = ?3, thumbnail_path = ?4, updated_at = CURRENT_TIMESTAMP WHERE id = ?5",
-            params![updated_title, updated_desc, preview_path, thumb_path, id],
+            "UPDATE bookmarks SET title = ?1, description = ?2, domain_id = COALESCE(?3, domain_id), preview_path = ?4, thumbnail_path = ?5, updated_at = CURRENT_TIMESTAMP WHERE id = ?6",
+            params![updated_title, updated_desc, domain_id, preview_path, thumb_path, id],
         )?;
         find_bookmark_by_id(conn, id)
     })?;

@@ -17,7 +17,6 @@ export function useAuditor() {
 
   const fetchSummary = useCallback(async () => {
     try {
-      // @ts-ignore
       const res = await window.electronAPI?.auditor?.getSummary?.();
       if (res && res.success) {
         setSummary(res.data);
@@ -29,7 +28,6 @@ export function useAuditor() {
 
   const fetchDuplicates = useCallback(async () => {
     try {
-      // @ts-ignore
       const res = await window.electronAPI?.auditor?.getDuplicates?.();
       if (res && res.success) {
         setDuplicates(res.data);
@@ -41,7 +39,6 @@ export function useAuditor() {
 
   const fetchProgress = useCallback(async () => {
     try {
-      // @ts-ignore
       const res = await window.electronAPI?.auditor?.getProgress?.();
       if (res && res.success && res.data) {
         setProgress(res.data);
@@ -62,20 +59,14 @@ export function useAuditor() {
 
   useEffect(() => {
     refreshAll();
-
-    // @ts-ignore
     const unsubProgress = window.electronAPI?.events?.onAuditorProgress?.((prog: HealthCheckProgress) => {
       setProgress(prog);
     });
-
-    // @ts-ignore
     const unsubCompleted = window.electronAPI?.events?.onAuditorCompleted?.((latestSummary: AuditSummary) => {
       if (latestSummary) setSummary(latestSummary);
       fetchDuplicates();
       info('Audit Finished', 'Health check cycle completed.');
     });
-
-    // @ts-ignore
     const unsubUpdated = window.electronAPI?.events?.onAuditorUpdated?.(() => {
       fetchSummary();
       fetchDuplicates();
@@ -90,7 +81,6 @@ export function useAuditor() {
 
   const startHealthCheck = async (options?: { forceRecheck?: boolean; onlyFlagged?: boolean }) => {
     try {
-      // @ts-ignore
       await window.electronAPI?.auditor?.startHealthCheck?.(options);
       setProgress(prev => ({ ...prev, isRunning: true }));
       info('Health Check Started', 'Pinging saved bookmarks in the background...');
@@ -101,7 +91,6 @@ export function useAuditor() {
 
   const stopHealthCheck = async () => {
     try {
-      // @ts-ignore
       await window.electronAPI?.auditor?.stopHealthCheck?.();
       setProgress(prev => ({ ...prev, isRunning: false }));
       info('Health Check Paused', 'Background checker stopped.');
@@ -112,7 +101,6 @@ export function useAuditor() {
 
   const checkBookmark = async (id: number) => {
     try {
-      // @ts-ignore
       const res = await window.electronAPI?.auditor?.checkBookmark?.(id);
       if (res && res.success) {
         const item = res.data;
@@ -135,7 +123,6 @@ export function useAuditor() {
 
   const mergeDuplicates = async (primaryId: number, duplicateIds: number[], moveToTrash = true) => {
     try {
-      // @ts-ignore
       const res = await window.electronAPI?.auditor?.mergeDuplicates?.(primaryId, duplicateIds, moveToTrash);
       if (res && res.success) {
         success(

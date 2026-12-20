@@ -27,7 +27,7 @@ export const DomainCard: React.FC<DomainCardProps> = ({
   onFinishRename,
   onCancelRename,
   onContextMenu,
-  onOpenMenu
+  onOpenMenu,
 }) => {
   const displayName = domain.display_name || domain.domain;
   const [editValue, setEditValue] = useState(displayName);
@@ -35,14 +35,12 @@ export const DomainCard: React.FC<DomainCardProps> = ({
   const [imgError, setImgError] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
 
-  // Sync editValue when displayName or isRenaming changes
   useEffect(() => {
     if (isRenaming) {
       setEditValue(displayName);
     }
   }, [isRenaming, displayName]);
 
-  // Focus and select text when entering rename mode (like Windows File Explorer)
   useEffect(() => {
     if (isRenaming && inputRef.current) {
       inputRef.current.focus();
@@ -50,7 +48,6 @@ export const DomainCard: React.FC<DomainCardProps> = ({
     }
   }, [isRenaming]);
 
-  // Reset img error on favicon_path change
   useEffect(() => {
     setImgError(false);
   }, [domain.favicon_path]);
@@ -90,9 +87,12 @@ export const DomainCard: React.FC<DomainCardProps> = ({
     }
   };
 
-  const iconUrl = (!imgError && domain.favicon_path)
-    ? getAssetUrl(domain.favicon_path)
-    : (!imgError ? `https://www.google.com/s2/favicons?domain=${domain.domain}&sz=64` : null);
+  const iconUrl =
+    !imgError && domain.favicon_path
+      ? getAssetUrl(domain.favicon_path)
+      : !imgError
+      ? `https://www.google.com/s2/favicons?domain=${domain.domain}&sz=64`
+      : null;
 
   const handleContextMenu = (e: React.MouseEvent) => {
     e.preventDefault();
@@ -110,17 +110,17 @@ export const DomainCard: React.FC<DomainCardProps> = ({
       }}
       onContextMenu={handleContextMenu}
       className={clsx(
-        "relative flex flex-col items-center justify-between p-5 bg-white rounded-2xl shadow-xs border transition-all duration-200 group select-none cursor-pointer",
+        'relative flex flex-col items-center justify-between p-4 bg-white/95 dark:bg-slate-900/90 rounded-2xl border transition-all duration-200 group select-none cursor-pointer',
         isRenaming
-          ? "border-blue-500 ring-2 ring-blue-500/20 shadow-md cursor-default"
-          : "border-gray-200/80 hover:shadow-lg hover:border-blue-300 hover:-translate-y-0.5",
-        isRefetching && "opacity-90"
+          ? 'border-blue-500 ring-2 ring-blue-500/20 shadow-md cursor-default'
+          : 'border-slate-200/80 dark:border-slate-800 shadow-xs hover:shadow-xl hover:shadow-slate-900/5 dark:hover:shadow-black/40 hover:border-blue-400/60 dark:hover:border-blue-500/50 hover:-translate-y-0.5',
+        isRefetching && 'opacity-90'
       )}
     >
       {/* Top Bar: Bookmark count & Context Menu button */}
       <div className="w-full flex items-center justify-between mb-1">
-        <span className="text-[11px] font-medium text-gray-500 bg-gray-100/80 px-2 py-0.5 rounded-full border border-gray-200/60 transition-colors group-hover:bg-blue-50 group-hover:text-blue-600 group-hover:border-blue-100">
-          {bookmarkCount} {bookmarkCount === 1 ? 'bookmark' : 'bookmarks'}
+        <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400 bg-slate-100/90 dark:bg-slate-800/80 px-2 py-0.5 rounded-full border border-slate-200/60 dark:border-slate-700/60 transition-colors group-hover:bg-blue-50 dark:group-hover:bg-blue-500/15 group-hover:text-blue-600 dark:group-hover:text-blue-400 group-hover:border-blue-200/70 dark:group-hover:border-blue-500/25">
+          {bookmarkCount} {bookmarkCount === 1 ? 'link' : 'links'}
         </span>
 
         <button
@@ -131,7 +131,7 @@ export const DomainCard: React.FC<DomainCardProps> = ({
             window.dispatchEvent(new CustomEvent('close-context-menus'));
             onOpenMenu(e);
           }}
-          className="p-1 rounded-lg text-gray-400 hover:text-gray-700 hover:bg-gray-100 transition-opacity opacity-0 group-hover:opacity-100 focus:opacity-100 cursor-pointer"
+          className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-all opacity-0 group-hover:opacity-100 focus:opacity-100 cursor-pointer"
           title="More actions"
         >
           <MoreVertical className="w-4 h-4" />
@@ -139,11 +139,10 @@ export const DomainCard: React.FC<DomainCardProps> = ({
       </div>
 
       {/* Website Icon Container */}
-      <div className="relative w-16 h-16 rounded-2xl bg-gradient-to-b from-gray-50 to-gray-100 border border-gray-200/70 flex items-center justify-center my-3 overflow-hidden shadow-inner group-hover:scale-105 transition-transform duration-200">
-        {/* Loading Indicator for Refetch */}
+      <div className="relative w-14 h-14 rounded-2xl bg-gradient-to-b from-slate-50 to-slate-100/90 dark:from-slate-800/90 dark:to-slate-900 border border-slate-200/70 dark:border-slate-700/70 flex items-center justify-center my-3 overflow-hidden shadow-inner group-hover:scale-105 transition-transform duration-200">
         {isRefetching && (
-          <div className="absolute inset-0 bg-white/85 backdrop-blur-xs flex flex-col items-center justify-center z-10 animate-in fade-in duration-200">
-            <RotateCw className="w-6 h-6 text-blue-600 animate-spin" />
+          <div className="absolute inset-0 bg-white/85 dark:bg-slate-900/85 backdrop-blur-xs flex items-center justify-center z-10 animate-in fade-in duration-200">
+            <RotateCw className="w-5 h-5 text-blue-600 dark:text-blue-400 animate-spin" />
           </div>
         )}
 
@@ -152,18 +151,18 @@ export const DomainCard: React.FC<DomainCardProps> = ({
             src={iconUrl}
             alt={displayName}
             onError={() => setImgError(true)}
-            className="w-9 h-9 object-contain drop-shadow-xs"
+            className="w-8 h-8 object-contain drop-shadow-xs"
           />
         ) : (
-          <Globe className="w-8 h-8 text-gray-400" />
+          <Globe className="w-7 h-7 text-slate-400 dark:text-slate-500" />
         )}
       </div>
 
       {/* Domain Name & Subtitle / Inline Renaming */}
-      <div className="w-full flex flex-col items-center px-1 min-h-[46px] justify-center">
+      <div className="w-full flex flex-col items-center px-1 min-h-[42px] justify-center">
         {isRenaming ? (
-          <div 
-            className="w-full flex flex-col items-center" 
+          <div
+            className="w-full flex flex-col items-center"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="relative w-full">
@@ -175,7 +174,7 @@ export const DomainCard: React.FC<DomainCardProps> = ({
                 onKeyDown={handleKeyDown}
                 onBlur={handleBlur}
                 disabled={isSaving}
-                className="w-full text-center font-semibold text-sm text-gray-900 bg-white border border-blue-500 rounded-lg px-2 py-1 shadow-xs outline-none focus:ring-2 focus:ring-blue-500/20"
+                className="w-full text-center font-semibold text-sm text-slate-900 dark:text-slate-100 bg-white dark:bg-slate-950 border border-blue-500 rounded-lg px-2 py-1 shadow-xs outline-none focus:ring-2 focus:ring-blue-500/20"
                 placeholder="Domain name"
               />
               {isSaving && (
@@ -184,7 +183,7 @@ export const DomainCard: React.FC<DomainCardProps> = ({
                 </div>
               )}
             </div>
-            <span className="text-[10px] text-gray-400 mt-1 select-none">
+            <span className="text-[10px] text-slate-400 dark:text-slate-500 mt-1 select-none">
               Enter to save • Esc to cancel
             </span>
           </div>
@@ -195,14 +194,14 @@ export const DomainCard: React.FC<DomainCardProps> = ({
                 e.stopPropagation();
                 onStartRename();
               }}
-              className="font-semibold text-gray-800 text-sm truncate max-w-full text-center group-hover:text-blue-600 transition-colors"
+              className="font-semibold text-slate-800 dark:text-slate-100 text-sm truncate max-w-full text-center group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors"
               title={`${displayName} (Double-click or right-click to rename)`}
             >
               {displayName}
             </h3>
             {domain.display_name && domain.display_name !== domain.domain && (
-              <span 
-                className="text-xs text-gray-400 truncate max-w-full text-center mt-0.5"
+              <span
+                className="text-[11px] text-slate-400 dark:text-slate-500 truncate max-w-full text-center mt-0.5"
                 title={domain.domain}
               >
                 {domain.domain}
@@ -214,7 +213,7 @@ export const DomainCard: React.FC<DomainCardProps> = ({
 
       {/* Refetching Status Badge */}
       {isRefetching && (
-        <div className="flex items-center gap-1.5 text-[11px] font-medium text-blue-600 mt-2 bg-blue-50 border border-blue-100 px-2 py-0.5 rounded-full animate-pulse">
+        <div className="flex items-center gap-1.5 text-[11px] font-medium text-blue-600 dark:text-blue-400 mt-2 bg-blue-50 dark:bg-blue-500/15 border border-blue-100 dark:border-blue-500/25 px-2.5 py-0.5 rounded-full animate-pulse">
           <Loader2 className="w-3 h-3 animate-spin" />
           <span>Updating...</span>
         </div>
