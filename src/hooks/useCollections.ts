@@ -63,22 +63,6 @@ export function useCollections(isAuthenticated = true) {
     }
   };
 
-  const refetchCollection = async (id: number) => {
-    try {
-      const result = await window.electronAPI.collections.refetch(id);
-      if (result.success) {
-        if (result.data) {
-          setCollections(prev => prev.map(c => c.id === id ? result.data : c));
-        }
-        return { success: true, data: result.data };
-      }
-      return { success: false, error: result.error };
-    } catch (err: any) {
-      console.error(err);
-      return { success: false, error: err.message };
-    }
-  };
-
   const deleteCollection = async (id: number, deleteBookmarks = false) => {
     try {
       const result = await window.electronAPI.collections.delete(id, deleteBookmarks);
@@ -172,7 +156,6 @@ export function useCollections(isAuthenticated = true) {
     error,
     createCollection,
     renameCollection,
-    refetchCollection,
     deleteCollection,
     restoreCollection,
     permanentDeleteCollection,

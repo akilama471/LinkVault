@@ -47,7 +47,7 @@ export interface ElectronAPI {
   ping: () => Promise<string>;
   bookmarks: {
     add: (url: string) => Promise<IpcResponse<Bookmark>>;
-    getAll: () => Promise<IpcResponse<Bookmark[]>>;
+    getAll: (limit?: number, offset?: number) => Promise<IpcResponse<Bookmark[]>>;
     getDeleted: () => Promise<IpcResponse<Bookmark[]>>;
     search: (query: string) => Promise<IpcResponse<Bookmark[]>>;
     update: (id: number, data: Partial<Bookmark>) => Promise<IpcResponse<Bookmark>>;
@@ -81,7 +81,6 @@ export interface ElectronAPI {
     getDeleted: () => Promise<IpcResponse<Collection[]>>;
     create: (name: string, description?: string) => Promise<IpcResponse<Collection>>;
     rename: (id: number, newName: string, description?: string) => Promise<IpcResponse<Collection>>;
-    refetch: (id: number) => Promise<IpcResponse>;
     delete: (id: number, deleteBookmarks?: boolean) => Promise<IpcResponse>;
     restore: (id: number) => Promise<IpcResponse<Collection>>;
     permanentDelete: (id: number) => Promise<IpcResponse>;

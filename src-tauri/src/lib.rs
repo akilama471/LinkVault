@@ -6,7 +6,6 @@ pub mod services;
 pub mod state;
 pub mod utils;
 
-use std::fs;
 use std::path::Path;
 use std::sync::Arc;
 use tauri::http::{
@@ -27,47 +26,9 @@ pub fn run() {
     let app = tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_clipboard_manager::init())
-        .register_uri_scheme_protocol("asset", |ctx, request| {
-            let state = ctx.app_handle().state::<AppState>();
-
-            if state.password.has_password_set(&state.db) && !state.password.is_auth(&state.db) {
-                return Response::builder()
-                    .status(StatusCode::UNAUTHORIZED)
-                    .body(Vec::new())
-                    .unwrap_or_default();
-            }
-
-            let uri = request.uri();
-            let raw_name = if let Some(host) = uri.host() {
-                if !host.is_empty() && host != "localhost" && host != "asset.localhost" {
-                    host.to_string()
-                } else {
-                    uri.path().trim_start_matches('/').to_string()
-                }
-            } else {
-                uri.path().trim_start_matches('/').to_string()
-            };
-
-            let decoded = url::form_urlencoded::parse(raw_name.as_bytes())
-                .map(|(k, v)| if v.is_empty() { k.into_owned() } else { format!("{k}={v}") })
-                .collect::<String>();
-            let candidate = if decoded.is_empty() { raw_name } else { decoded };
-
-            let Some(file_name) = Path::new(&candidate).file_name() else {
-                return Response::builder()
-                    .status(StatusCode::FORBIDDEN)
-                    .body(Vec::new())
-                    .unwrap_or_default();
-            };
-
-            let asset_path = state.assets.assets_dir.join(file_name);
-            if !asset_path.starts_with(&state.assets.assets_dir) {
-                return Response::builder()
-                    .status(StatusCode::FORBIDDEN)
-                    .body(Vec::new())
-                    .unwrap_or_default();
-            }
-
+        .register_asynchronous_uri_scheme_protocol("asset", |ctx, request, responder| {
+            let app_handle = ctx.app_handle().clone();
+            let uri = request.uri().clone();
             let allowed_origin = request
                 .headers()
                 .get("origin")
@@ -80,20 +41,72 @@ pub fn run() {
                             | "http://localhost:5173"
                     )
                 })
-                .unwrap_or("http://tauri.localhost");
+                .unwrap_or("http://tauri.localhost")
+                .to_string();
 
-            match fs::read(&asset_path) {
-                Ok(bytes) => Response::builder()
-                    .status(StatusCode::OK)
-                    .header(CONTENT_TYPE, "image/webp")
-                    .header(ACCESS_CONTROL_ALLOW_ORIGIN, allowed_origin)
-                    .body(bytes)
-                    .unwrap_or_default(),
-                Err(_) => Response::builder()
-                    .status(StatusCode::NOT_FOUND)
-                    .body(Vec::new())
-                    .unwrap_or_default(),
-            }
+            tauri::async_runtime::spawn(async move {
+                let state = app_handle.state::<AppState>();
+
+                if state.password.has_password_set(&state.db) && !state.password.is_auth(&state.db) {
+                    responder.respond(
+                        Response::builder()
+                            .status(StatusCode::UNAUTHORIZED)
+                            .body(Vec::new())
+                            .unwrap_or_default(),
+                    );
+                    return;
+                }
+
+                let raw_name = if let Some(host) = uri.host() {
+                    if !host.is_empty() && host != "localhost" && host != "asset.localhost" {
+                        host.to_string()
+                    } else {
+                        uri.path().trim_start_matches('/').to_string()
+                    }
+                } else {
+                    uri.path().trim_start_matches('/').to_string()
+                };
+
+                let decoded = url::form_urlencoded::parse(raw_name.as_bytes())
+                    .map(|(k, v)| if v.is_empty() { k.into_owned() } else { format!("{k}={v}") })
+                    .collect::<String>();
+                let candidate = if decoded.is_empty() { raw_name } else { decoded };
+
+                let Some(file_name) = Path::new(&candidate).file_name() else {
+                    responder.respond(
+                        Response::builder()
+                            .status(StatusCode::FORBIDDEN)
+                            .body(Vec::new())
+                            .unwrap_or_default(),
+                    );
+                    return;
+                };
+
+                let asset_path = state.assets.assets_dir.join(file_name);
+                if !asset_path.starts_with(&state.assets.assets_dir) {
+                    responder.respond(
+                        Response::builder()
+                            .status(StatusCode::FORBIDDEN)
+                            .body(Vec::new())
+                            .unwrap_or_default(),
+                    );
+                    return;
+                }
+
+                let resp = match tokio::fs::read(&asset_path).await {
+                    Ok(bytes) => Response::builder()
+                        .status(StatusCode::OK)
+                        .header(CONTENT_TYPE, "image/webp")
+                        .header(ACCESS_CONTROL_ALLOW_ORIGIN, allowed_origin.as_str())
+                        .body(bytes)
+                        .unwrap_or_default(),
+                    Err(_) => Response::builder()
+                        .status(StatusCode::NOT_FOUND)
+                        .body(Vec::new())
+                        .unwrap_or_default(),
+                };
+                responder.respond(resp);
+            });
         })
         .setup(|app| {
             let app_data_dir = app
@@ -168,7 +181,6 @@ pub fn run() {
             commands::collections::collections_get_deleted,
             commands::collections::collections_create,
             commands::collections::collections_rename,
-            commands::collections::collections_refetch,
             commands::collections::collections_delete,
             commands::collections::collections_restore,
             commands::collections::collections_permanent_delete,

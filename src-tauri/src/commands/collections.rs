@@ -351,13 +351,3 @@ pub fn collections_get_bookmark_ids(
         Ok(out)
     })
 }
-
-#[tauri::command]
-pub fn collections_refetch(
-    _app: AppHandle,
-    state: State<'_, AppState>,
-    _id: i64,
-) -> AppResult<bool> {
-    state.password.check_auth(&state.db)?;
-    Ok(true)
-}
