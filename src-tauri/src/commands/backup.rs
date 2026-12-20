@@ -1,5 +1,4 @@
 use std::fs::{self, File};
-use std::io::{Read, Write};
 use tauri::{AppHandle, Emitter, State};
 use tauri_plugin_dialog::{DialogExt, MessageDialogButtons, MessageDialogKind};
 use zip::write::SimpleFileOptions;
@@ -39,8 +38,8 @@ pub async fn backup_export(
 
     if state.db.db_path.exists() {
         zip.start_file("bookmark_manager.sqlite", options)?;
-        let bytes = fs::read(&state.db.db_path)?;
-        zip.write_all(&bytes)?;
+        let mut db_file = File::open(&state.db.db_path)?;
+        std::io::copy(&mut db_file, &mut zip)?;
     }
 
     if state.assets.assets_dir.exists() {
@@ -50,9 +49,7 @@ pub async fn backup_export(
                 let name = entry.file_name().to_string_lossy().to_string();
                 zip.start_file(format!("assets/{name}"), options)?;
                 let mut f = File::open(entry.path())?;
-                let mut buf = Vec::new();
-                f.read_to_end(&mut buf)?;
-                zip.write_all(&buf)?;
+                std::io::copy(&mut f, &mut zip)?;
             }
         }
     }
