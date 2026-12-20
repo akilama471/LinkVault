@@ -1,0 +1,12 @@
+{
+  "$schema": "https://gen.tauri.app/schema/capability",
+  "identifier": "default",
+  "description": "Default capabilities for LinkVault",
+  "windows": ["main"],
+  "permissions": [
+    "core:default",
+    "dialog:default",
+    "clipboard-manager:allow-read-text",
+    "clipboard-manager:allow-write-text"
+  ]
+}

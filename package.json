@@ -1,16 +1,18 @@
 {
   "name": "linkvault",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "description": "Offline-first LinkVault Desktop Application",
   "main": "dist-electron/main.js",
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build && electron-builder",
+    "build:vite": "tsc -b && vite build",
+    "tauri": "tauri",
     "preview": "vite preview",
     "postinstall": "electron-builder install-app-deps"
   },
   "build": {
-    "appId": "com.linkvault.app",
+    "appId": "com.akilama471.linkvault",
     "directories": {
       "output": "release"
     },
@@ -24,6 +26,9 @@
     }
   },
   "dependencies": {
+    "@tauri-apps/api": "^2.13.0",
+    "@tauri-apps/plugin-clipboard-manager": "^2.5.0",
+    "@tauri-apps/plugin-dialog": "^2.9.0",
     "adm-zip": "^0.6.1",
     "better-sqlite3": "^13.0.3",
     "cheerio": "^1.2.0",
@@ -37,6 +42,7 @@
     "tailwind-merge": "^3.7.0"
   },
   "devDependencies": {
+    "@tauri-apps/cli": "^2.13.1",
     "@types/adm-zip": "^0.5.8",
     "@types/better-sqlite3": "^9.6.0",
     "@types/node": "^26.6.5",

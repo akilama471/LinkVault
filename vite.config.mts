@@ -6,9 +6,16 @@ import react from '@vitejs/plugin-react';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
+const isTauri = Boolean(process.env.TAURI_ENV_PLATFORM);
+
 // https://vitejs.dev/config/
 export default defineConfig({
   base: './',
+  clearScreen: false,
+  server: {
+    port: 5173,
+    strictPort: true,
+  },
   build: {
     rollupOptions: {
       external: [
@@ -23,7 +30,7 @@ export default defineConfig({
   },
   plugins: [
     react(),
-    electron({
+    !isTauri && electron({
       main: {
         entry: 'electron/main.ts',
         vite: {
@@ -44,7 +51,7 @@ export default defineConfig({
         ? undefined
         : {},
     }),
-  ],
+  ].filter(Boolean),
   resolve: {
     alias: {
       '@': path.resolve(__dirname, './src'),
