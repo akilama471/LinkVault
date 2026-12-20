@@ -14,6 +14,7 @@ import { useCollections } from './hooks/useCollections';
 import { useAuth } from './hooks/useAuth';
 import { useAuditor } from './hooks/useAuditor';
 import { useToast } from './context/ToastContext';
+import { PrivacyProvider } from './context/PrivacyContext';
 import { Loader2 } from 'lucide-react';
 
 const App: React.FC = () => {
@@ -163,6 +164,7 @@ const App: React.FC = () => {
   }
 
   return (
+    <PrivacyProvider showHiddenBookmarks={showHiddenBookmarks}>
     <MainLayout
       currentTab={currentTab}
       onTabChange={handleTabChange}
@@ -285,6 +287,7 @@ const App: React.FC = () => {
             />
           )}
     </MainLayout>
+    </PrivacyProvider>
   );
 };
 

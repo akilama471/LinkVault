@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Bookmark } from '../../types/models';
 import { RotateCw, Edit3, Trash2, EyeOff, Check, ShieldAlert } from 'lucide-react';
 import clsx from 'clsx';
+import { useShowHiddenBookmarks } from '../../context/PrivacyContext';
 
 interface BookmarkContextMenuProps {
   x: number;
@@ -80,6 +81,7 @@ export const BookmarkContextMenu: React.FC<BookmarkContextMenuProps> = ({
     };
   }, [onClose]);
 
+  const showHiddenBookmarks = useShowHiddenBookmarks();
   const displayName = bookmark.title || 'Untitled';
 
   return (
@@ -161,59 +163,63 @@ export const BookmarkContextMenu: React.FC<BookmarkContextMenuProps> = ({
         <>
           <div className="my-1 border-t border-slate-100 dark:border-slate-800" />
 
-          <button
-            type="button"
-            onClick={() => {
-              onUpdateHideMode(bookmark.hide_mode === 1 ? 0 : 1);
-              onClose();
-            }}
-            className={clsx(
-              'w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg text-left font-medium transition-colors cursor-pointer',
-              bookmark.hide_mode === 1
-                ? 'bg-amber-50 dark:bg-amber-500/15 text-amber-700 dark:text-amber-300'
-                : 'hover:bg-slate-100 dark:hover:bg-slate-800/80 hover:text-slate-900 dark:hover:text-white'
-            )}
-          >
-            <span className="flex items-center gap-2.5">
-              <EyeOff
-                className={clsx(
-                  'w-3.5 h-3.5 shrink-0',
-                  bookmark.hide_mode === 1
-                    ? 'text-amber-500 dark:text-amber-400'
-                    : 'text-slate-500 dark:text-slate-400'
-                )}
-              />
-              <span>Hide (All Bookmarks)</span>
-            </span>
-            {bookmark.hide_mode === 1 && <Check className="w-3.5 h-3.5 shrink-0" />}
-          </button>
+          {(showHiddenBookmarks || bookmark.hide_mode !== 1) && (
+            <button
+              type="button"
+              onClick={() => {
+                onUpdateHideMode(bookmark.hide_mode === 1 ? 0 : 1);
+                onClose();
+              }}
+              className={clsx(
+                'w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg text-left font-medium transition-colors cursor-pointer',
+                bookmark.hide_mode === 1
+                  ? 'bg-amber-50 dark:bg-amber-500/15 text-amber-700 dark:text-amber-300'
+                  : 'hover:bg-slate-100 dark:hover:bg-slate-800/80 hover:text-slate-900 dark:hover:text-white'
+              )}
+            >
+              <span className="flex items-center gap-2.5">
+                <EyeOff
+                  className={clsx(
+                    'w-3.5 h-3.5 shrink-0',
+                    bookmark.hide_mode === 1
+                      ? 'text-amber-500 dark:text-amber-400'
+                      : 'text-slate-500 dark:text-slate-400'
+                  )}
+                />
+                <span>Hide (All Bookmarks)</span>
+              </span>
+              {bookmark.hide_mode === 1 && <Check className="w-3.5 h-3.5 shrink-0" />}
+            </button>
+          )}
 
-          <button
-            type="button"
-            onClick={() => {
-              onUpdateHideMode(bookmark.hide_mode === 2 ? 0 : 2);
-              onClose();
-            }}
-            className={clsx(
-              'w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg text-left font-medium transition-colors cursor-pointer',
-              bookmark.hide_mode === 2
-                ? 'bg-purple-50 dark:bg-purple-500/15 text-purple-700 dark:text-purple-300'
-                : 'hover:bg-slate-100 dark:hover:bg-slate-800/80 hover:text-slate-900 dark:hover:text-white'
-            )}
-          >
-            <span className="flex items-center gap-2.5">
-              <EyeOff
-                className={clsx(
-                  'w-3.5 h-3.5 shrink-0',
-                  bookmark.hide_mode === 2
-                    ? 'text-purple-500 dark:text-purple-400'
-                    : 'text-slate-500 dark:text-slate-400'
-                )}
-              />
-              <span>Hide (Everywhere)</span>
-            </span>
-            {bookmark.hide_mode === 2 && <Check className="w-3.5 h-3.5 shrink-0" />}
-          </button>
+          {(showHiddenBookmarks || bookmark.hide_mode !== 2) && (
+            <button
+              type="button"
+              onClick={() => {
+                onUpdateHideMode(bookmark.hide_mode === 2 ? 0 : 2);
+                onClose();
+              }}
+              className={clsx(
+                'w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg text-left font-medium transition-colors cursor-pointer',
+                bookmark.hide_mode === 2
+                  ? 'bg-purple-50 dark:bg-purple-500/15 text-purple-700 dark:text-purple-300'
+                  : 'hover:bg-slate-100 dark:hover:bg-slate-800/80 hover:text-slate-900 dark:hover:text-white'
+              )}
+            >
+              <span className="flex items-center gap-2.5">
+                <EyeOff
+                  className={clsx(
+                    'w-3.5 h-3.5 shrink-0',
+                    bookmark.hide_mode === 2
+                      ? 'text-purple-500 dark:text-purple-400'
+                      : 'text-slate-500 dark:text-slate-400'
+                  )}
+                />
+                <span>Hide (Everywhere)</span>
+              </span>
+              {bookmark.hide_mode === 2 && <Check className="w-3.5 h-3.5 shrink-0" />}
+            </button>
+          )}
         </>
       )}
 

@@ -1,6 +1,7 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { MoreVertical, Check, EyeOff } from 'lucide-react';
 import clsx from 'clsx';
+import { useShowHiddenBookmarks } from '../../context/PrivacyContext';
 
 interface ListViewMenuProps {
   showHidden: boolean;
@@ -13,6 +14,7 @@ export const ListViewMenu: React.FC<ListViewMenuProps> = ({
   onToggleShowHidden,
   disabledTooltip,
 }) => {
+  const showHiddenBookmarks = useShowHiddenBookmarks();
   const [isOpen, setIsOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
 
@@ -38,6 +40,10 @@ export const ListViewMenu: React.FC<ListViewMenuProps> = ({
       document.removeEventListener('keydown', handleKeyDown);
     };
   }, [isOpen]);
+
+  if (!showHiddenBookmarks) {
+    return null;
+  }
 
   return (
     <div className="relative inline-block text-left" ref={menuRef}>

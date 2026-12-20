@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { Eye, EyeOff, X } from 'lucide-react';
+import { useShowHiddenBookmarks } from '../../context/PrivacyContext';
 
 interface BulkHideModeModalProps {
   selectedCount: number;
@@ -14,10 +15,13 @@ export const BulkHideModeModal: React.FC<BulkHideModeModalProps> = ({
   onClose,
   onConfirm
 }) => {
-  const [selectedMode, setSelectedMode] = useState<number>(initialMode);
+  const showHiddenBookmarks = useShowHiddenBookmarks();
+  const [selectedMode, setSelectedMode] = useState<number>(
+    !showHiddenBookmarks && initialMode === 0 ? 1 : initialMode
+  );
   const [saving, setSaving] = useState(false);
 
-  const options = [
+  const allOptions = [
     {
       mode: 0,
       title: 'Visible Everywhere',
@@ -40,6 +44,10 @@ export const BulkHideModeModal: React.FC<BulkHideModeModalProps> = ({
       badge: 'Method 2'
     }
   ];
+
+  const options = showHiddenBookmarks
+    ? allOptions
+    : allOptions.filter((opt) => opt.mode !== 0);
 
   const handleSave = async () => {
     setSaving(true);
